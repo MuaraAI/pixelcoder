@@ -1,0 +1,720 @@
+{
+  "version": "5.0.0",
+  "canvasAnchorSpec": {
+    "heroBaseSize": [
+      32,
+      32
+    ],
+    "weaponHandAnchor": {
+      "idle": [
+        22,
+        18
+      ],
+      "attack": [
+        26,
+        15
+      ]
+    },
+    "weaponGripPivot": [
+      4,
+      24
+    ],
+    "attackSwingAnglesDeg": [
+      -45,
+      35,
+      10
+    ],
+    "armorOverlayOffset": [
+      0,
+      0
+    ]
+  },
+  "characters": {
+    "hero_coder": {
+      "allowedWeaponCategory": "sword",
+      "signatureWeaponId": "weapon_wood_sword",
+      "frames": {
+        "idle": [
+          "/assets/custom/characters/hero_coder_idle1.png",
+          "/assets/custom/characters/hero_coder_idle2.png"
+        ],
+        "attack": [
+          "/assets/custom/characters/hero_coder_attack1.png"
+        ]
+      }
+    },
+    "hero_reaper": {
+      "allowedWeaponCategory": "scythe",
+      "signatureWeaponId": "weapon_iron_scythe",
+      "frames": {
+        "idle": [
+          "/assets/custom/characters/hero_reaper_idle1.png",
+          "/assets/custom/characters/hero_reaper_idle2.png"
+        ],
+        "attack": [
+          "/assets/custom/characters/hero_reaper_attack1.png"
+        ]
+      }
+    },
+    "hero_mage": {
+      "allowedWeaponCategory": "staff",
+      "signatureWeaponId": "weapon_wood_staff",
+      "frames": {
+        "idle": [
+          "/assets/custom/characters/hero_mage_idle1.png",
+          "/assets/custom/characters/hero_mage_idle2.png"
+        ],
+        "attack": [
+          "/assets/custom/characters/hero_mage_attack1.png"
+        ]
+      }
+    },
+    "hero_ranger": {
+      "allowedWeaponCategory": "bow",
+      "signatureWeaponId": "weapon_oak_shortbow",
+      "frames": {
+        "idle": [
+          "/assets/custom/characters/hero_ranger_idle1.png",
+          "/assets/custom/characters/hero_ranger_idle2.png"
+        ],
+        "attack": [
+          "/assets/custom/characters/hero_ranger_attack1.png"
+        ]
+      }
+    },
+    "hero_rogue": {
+      "allowedWeaponCategory": "dagger",
+      "signatureWeaponId": "weapon_iron_dagger",
+      "frames": {
+        "idle": [
+          "/assets/custom/characters/hero_rogue_idle1.png",
+          "/assets/custom/characters/hero_rogue_idle2.png"
+        ],
+        "attack": [
+          "/assets/custom/characters/hero_rogue_attack1.png"
+        ]
+      }
+    },
+    "hero_knight": {
+      "allowedWeaponCategory": "halberd",
+      "signatureWeaponId": "weapon_iron_spear",
+      "frames": {
+        "idle": [
+          "/assets/custom/characters/hero_knight_idle1.png",
+          "/assets/custom/characters/hero_knight_idle2.png"
+        ],
+        "attack": [
+          "/assets/custom/characters/hero_knight_attack1.png"
+        ]
+      }
+    },
+    "hero_paladin": {
+      "allowedWeaponCategory": "greatsword",
+      "signatureWeaponId": "weapon_iron_greatsword",
+      "frames": {
+        "idle": [
+          "/assets/custom/characters/hero_paladin_idle1.png",
+          "/assets/custom/characters/hero_paladin_idle2.png"
+        ],
+        "attack": [
+          "/assets/custom/characters/hero_paladin_attack1.png"
+        ]
+      }
+    },
+    "hero_necromancer": {
+      "allowedWeaponCategory": "staff",
+      "signatureWeaponId": "weapon_wood_staff",
+      "frames": {
+        "idle": [
+          "/assets/custom/characters/hero_necromancer_idle1.png",
+          "/assets/custom/characters/hero_necromancer_idle2.png"
+        ],
+        "attack": [
+          "/assets/custom/characters/hero_necromancer_attack1.png"
+        ]
+      }
+    }
+  },
+  "armors": {
+    "armor_leather_tunic": {
+      "id": "armor_leather_tunic",
+      "name": "Coder Leather Vest",
+      "tier": 1,
+      "rarity": "common",
+      "unlockXp": 0,
+      "def": 5,
+      "hpBonus": 10,
+      "sprite": "/assets/custom/armors/armor_leather_tunic.png"
+    },
+    "armor_iron_plate": {
+      "id": "armor_iron_plate",
+      "name": "Syntax Steel Plate",
+      "tier": 2,
+      "rarity": "common",
+      "unlockXp": 180,
+      "def": 12,
+      "hpBonus": 25,
+      "sprite": "/assets/custom/armors/armor_iron_plate.png"
+    },
+    "armor_olive_knight": {
+      "id": "armor_olive_knight",
+      "name": "Olive Sentinel Mail",
+      "tier": 3,
+      "rarity": "rare",
+      "unlockXp": 360,
+      "def": 20,
+      "hpBonus": 45,
+      "sprite": "/assets/custom/armors/armor_olive_knight.png"
+    },
+    "armor_shadow_cloak": {
+      "id": "armor_shadow_cloak",
+      "name": "Async Shadow Cloak",
+      "tier": 4,
+      "rarity": "rare",
+      "unlockXp": 560,
+      "def": 28,
+      "hpBonus": 65,
+      "sprite": "/assets/custom/armors/armor_shadow_cloak.png"
+    },
+    "armor_frost_lich": {
+      "id": "armor_frost_lich",
+      "name": "Frostbite Lich Shroud",
+      "tier": 5,
+      "rarity": "epic",
+      "unlockXp": 780,
+      "def": 36,
+      "hpBonus": 90,
+      "sprite": "/assets/custom/armors/armor_frost_lich.png"
+    },
+    "armor_bloodmoon": {
+      "id": "armor_bloodmoon",
+      "name": "Bloodmoon Reaper Cloak",
+      "tier": 6,
+      "rarity": "epic",
+      "unlockXp": 1020,
+      "def": 44,
+      "hpBonus": 115,
+      "sprite": "/assets/custom/armors/armor_bloodmoon.png"
+    },
+    "armor_obsidian_demon": {
+      "id": "armor_obsidian_demon",
+      "name": "Obsidian Demon Mail",
+      "tier": 7,
+      "rarity": "epic",
+      "unlockXp": 1280,
+      "def": 52,
+      "hpBonus": 140,
+      "sprite": "/assets/custom/armors/armor_obsidian_demon.png"
+    },
+    "armor_cyber_aegis": {
+      "id": "armor_cyber_aegis",
+      "name": "Kernel Gold Aegis",
+      "tier": 8,
+      "rarity": "legendary",
+      "unlockXp": 1550,
+      "def": 60,
+      "hpBonus": 165,
+      "sprite": "/assets/custom/armors/armor_cyber_aegis.png"
+    },
+    "armor_valkyrie": {
+      "id": "armor_valkyrie",
+      "name": "Valkyrie Seraph Plate",
+      "tier": 9,
+      "rarity": "legendary",
+      "unlockXp": 1850,
+      "def": 70,
+      "hpBonus": 195,
+      "sprite": "/assets/custom/armors/armor_valkyrie.png"
+    },
+    "armor_dragonscale": {
+      "id": "armor_dragonscale",
+      "name": "Dragonscale Sovereign Plate",
+      "tier": 10,
+      "rarity": "mythic",
+      "unlockXp": 2200,
+      "def": 85,
+      "hpBonus": 240,
+      "sprite": "/assets/custom/armors/armor_dragonscale.png"
+    }
+  },
+  "weapons": {
+    "weapon_wood_sword": {
+      "id": "weapon_wood_sword",
+      "name": "Starter Wood Blade",
+      "category": "sword",
+      "rarity": "common",
+      "vfxTier": 1,
+      "animStyle": "sword_basic",
+      "unlockXp": 0,
+      "atk": 16,
+      "sprite": "/assets/custom/weapons/weapon_wood_sword.png"
+    },
+    "weapon_iron_katana": {
+      "id": "weapon_iron_katana",
+      "name": "Refactor Katana",
+      "category": "sword",
+      "rarity": "rare",
+      "vfxTier": 2,
+      "animStyle": "katana_iaijutsu",
+      "unlockXp": 160,
+      "atk": 28,
+      "sprite": "/assets/custom/weapons/weapon_iron_katana.png"
+    },
+    "weapon_flame_claymore": {
+      "id": "weapon_flame_claymore",
+      "name": "Compiler Flame Claymore",
+      "category": "sword",
+      "rarity": "epic",
+      "vfxTier": 3,
+      "animStyle": "claymore_flame",
+      "unlockXp": 520,
+      "atk": 50,
+      "sprite": "/assets/custom/weapons/weapon_flame_claymore.png"
+    },
+    "weapon_dragon_blade": {
+      "id": "weapon_dragon_blade",
+      "name": "Dragonfire Sovereign Blade",
+      "category": "sword",
+      "rarity": "legendary",
+      "vfxTier": 4,
+      "animStyle": "dragon_blade_ult",
+      "unlockXp": 1200,
+      "atk": 80,
+      "sprite": "/assets/custom/weapons/weapon_dragon_blade.png"
+    },
+    "weapon_iron_scythe": {
+      "id": "weapon_iron_scythe",
+      "name": "Iron Apprentice Scythe",
+      "category": "scythe",
+      "rarity": "common",
+      "vfxTier": 1,
+      "animStyle": "scythe_basic",
+      "unlockXp": 0,
+      "atk": 18,
+      "sprite": "/assets/custom/weapons/weapon_iron_scythe.png"
+    },
+    "weapon_boss_scythe": {
+      "id": "weapon_boss_scythe",
+      "name": "Null-Pointer Scythe",
+      "category": "scythe",
+      "rarity": "epic",
+      "vfxTier": 3,
+      "animStyle": "scythe_boomerang",
+      "unlockXp": 550,
+      "atk": 54,
+      "sprite": "/assets/custom/weapons/weapon_boss_scythe.png"
+    },
+    "weapon_eclipse_scythe": {
+      "id": "weapon_eclipse_scythe",
+      "name": "Eclipse Soul Harvester",
+      "category": "scythe",
+      "rarity": "legendary",
+      "vfxTier": 4,
+      "animStyle": "scythe_eclipse_ult",
+      "unlockXp": 1300,
+      "atk": 84,
+      "sprite": "/assets/custom/weapons/weapon_eclipse_scythe.png"
+    },
+    "weapon_wood_staff": {
+      "id": "weapon_wood_staff",
+      "name": "Apprentice Oak Rod",
+      "category": "staff",
+      "rarity": "common",
+      "vfxTier": 1,
+      "animStyle": "staff_basic",
+      "unlockXp": 0,
+      "atk": 16,
+      "sprite": "/assets/custom/weapons/weapon_wood_staff.png"
+    },
+    "weapon_python_staff": {
+      "id": "weapon_python_staff",
+      "name": "Pythonic Arcane Staff",
+      "category": "staff",
+      "rarity": "rare",
+      "vfxTier": 2,
+      "animStyle": "staff_arcane",
+      "unlockXp": 240,
+      "atk": 34,
+      "sprite": "/assets/custom/weapons/weapon_python_staff.png"
+    },
+    "weapon_celestial_staff": {
+      "id": "weapon_celestial_staff",
+      "name": "Celestial Meteor Scepter",
+      "category": "staff",
+      "rarity": "legendary",
+      "vfxTier": 4,
+      "animStyle": "staff_celestial_ult",
+      "unlockXp": 1250,
+      "atk": 82,
+      "sprite": "/assets/custom/weapons/weapon_celestial_staff.png"
+    },
+    "weapon_oak_shortbow": {
+      "id": "weapon_oak_shortbow",
+      "name": "Hunter Oak Shortbow",
+      "category": "bow",
+      "rarity": "common",
+      "vfxTier": 1,
+      "animStyle": "bow_basic",
+      "unlockXp": 0,
+      "atk": 17,
+      "sprite": "/assets/custom/weapons/weapon_oak_shortbow.png"
+    },
+    "weapon_pixel_bow": {
+      "id": "weapon_pixel_bow",
+      "name": "Regex Longbow",
+      "category": "bow",
+      "rarity": "epic",
+      "vfxTier": 3,
+      "animStyle": "bow_volley",
+      "unlockXp": 480,
+      "atk": 48,
+      "sprite": "/assets/custom/weapons/weapon_pixel_bow.png"
+    },
+    "weapon_phoenix_bow": {
+      "id": "weapon_phoenix_bow",
+      "name": "Phoenix Fire Greatbow",
+      "category": "bow",
+      "rarity": "legendary",
+      "vfxTier": 4,
+      "animStyle": "bow_phoenix_ult",
+      "unlockXp": 1180,
+      "atk": 78,
+      "sprite": "/assets/custom/weapons/weapon_phoenix_bow.png"
+    },
+    "weapon_iron_dagger": {
+      "id": "weapon_iron_dagger",
+      "name": "Scout Iron Dagger",
+      "category": "dagger",
+      "rarity": "common",
+      "vfxTier": 1,
+      "animStyle": "dagger_basic",
+      "unlockXp": 0,
+      "atk": 17,
+      "sprite": "/assets/custom/weapons/weapon_iron_dagger.png"
+    },
+    "weapon_void_dagger": {
+      "id": "weapon_void_dagger",
+      "name": "Twin Void Daggers",
+      "category": "dagger",
+      "rarity": "epic",
+      "vfxTier": 3,
+      "animStyle": "dagger_blink",
+      "unlockXp": 480,
+      "atk": 50,
+      "sprite": "/assets/custom/weapons/weapon_void_dagger.png"
+    },
+    "weapon_abyss_dagger": {
+      "id": "weapon_abyss_dagger",
+      "name": "Abyssal Fang Daggers",
+      "category": "dagger",
+      "rarity": "legendary",
+      "vfxTier": 4,
+      "animStyle": "dagger_abyss_ult",
+      "unlockXp": 1220,
+      "atk": 82,
+      "sprite": "/assets/custom/weapons/weapon_abyss_dagger.png"
+    },
+    "weapon_iron_spear": {
+      "id": "weapon_iron_spear",
+      "name": "Militia Iron Spear",
+      "category": "halberd",
+      "rarity": "common",
+      "vfxTier": 1,
+      "animStyle": "halberd_basic",
+      "unlockXp": 0,
+      "atk": 18,
+      "sprite": "/assets/custom/weapons/weapon_iron_spear.png"
+    },
+    "weapon_cpp_halberd": {
+      "id": "weapon_cpp_halberd",
+      "name": "Pointer Iron Halberd",
+      "category": "halberd",
+      "rarity": "epic",
+      "vfxTier": 3,
+      "animStyle": "halberd_thrust",
+      "unlockXp": 520,
+      "atk": 52,
+      "sprite": "/assets/custom/weapons/weapon_cpp_halberd.png"
+    },
+    "weapon_obsidian_glaive": {
+      "id": "weapon_obsidian_glaive",
+      "name": "Obsidian Blood Glaive",
+      "category": "halberd",
+      "rarity": "legendary",
+      "vfxTier": 4,
+      "animStyle": "halberd_glaive_ult",
+      "unlockXp": 1260,
+      "atk": 82,
+      "sprite": "/assets/custom/weapons/weapon_obsidian_glaive.png"
+    },
+    "weapon_iron_greatsword": {
+      "id": "weapon_iron_greatsword",
+      "name": "Squire Iron Greatsword",
+      "category": "greatsword",
+      "rarity": "common",
+      "vfxTier": 1,
+      "animStyle": "sword_basic",
+      "unlockXp": 0,
+      "atk": 19,
+      "sprite": "/assets/custom/weapons/weapon_iron_greatsword.png"
+    },
+    "weapon_olive_greatsword": {
+      "id": "weapon_olive_greatsword",
+      "name": "Brutalist Greatsword",
+      "category": "greatsword",
+      "rarity": "epic",
+      "vfxTier": 3,
+      "animStyle": "greatsword_slam",
+      "unlockXp": 500,
+      "atk": 54,
+      "sprite": "/assets/custom/weapons/weapon_olive_greatsword.png"
+    },
+    "weapon_js_thunderblade": {
+      "id": "weapon_js_thunderblade",
+      "name": "Async Thunderblade",
+      "category": "greatsword",
+      "rarity": "legendary",
+      "vfxTier": 4,
+      "animStyle": "blade_thunder",
+      "unlockXp": 1300,
+      "atk": 84,
+      "sprite": "/assets/custom/weapons/weapon_js_thunderblade.png"
+    }
+  },
+  "monsters": {
+    "slime_bug": {
+      "id": "slime_bug",
+      "name": "Syntax Slime",
+      "hp": 60,
+      "atk": 12,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/slime_bug_idle1.png",
+          "/assets/custom/monsters/slime_bug_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/slime_bug_hit.png"
+      }
+    },
+    "goblin_glitch": {
+      "id": "goblin_glitch",
+      "name": "Null Goblin",
+      "hp": 95,
+      "atk": 18,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/goblin_glitch_idle1.png",
+          "/assets/custom/monsters/goblin_glitch_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/goblin_glitch_hit.png"
+      }
+    },
+    "bat_bitflip": {
+      "id": "bat_bitflip",
+      "name": "Bit-Flip Bat",
+      "hp": 120,
+      "atk": 21,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/bat_bitflip_idle1.png",
+          "/assets/custom/monsters/bat_bitflip_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/bat_bitflip_hit.png"
+      }
+    },
+    "spider_infiniteloop": {
+      "id": "spider_infiniteloop",
+      "name": "Infinite-Loop Spider",
+      "hp": 150,
+      "atk": 24,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/spider_infiniteloop_idle1.png",
+          "/assets/custom/monsters/spider_infiniteloop_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/spider_infiniteloop_hit.png"
+      }
+    },
+    "orc_corrupt": {
+      "id": "orc_corrupt",
+      "name": "Corrupted Orc",
+      "hp": 195,
+      "atk": 27,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/orc_corrupt_idle1.png",
+          "/assets/custom/monsters/orc_corrupt_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/orc_corrupt_hit.png"
+      }
+    },
+    "skeleton_loop": {
+      "id": "skeleton_loop",
+      "name": "Loop Skeleton",
+      "hp": 230,
+      "atk": 30,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/skeleton_loop_idle1.png",
+          "/assets/custom/monsters/skeleton_loop_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/skeleton_loop_hit.png"
+      }
+    },
+    "wraith_segfault": {
+      "id": "wraith_segfault",
+      "name": "Segfault Wraith",
+      "hp": 265,
+      "atk": 33,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/wraith_segfault_idle1.png",
+          "/assets/custom/monsters/wraith_segfault_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/wraith_segfault_hit.png"
+      }
+    },
+    "golem_memory": {
+      "id": "golem_memory",
+      "name": "Memory-Leak Golem",
+      "hp": 310,
+      "atk": 36,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/golem_memory_idle1.png",
+          "/assets/custom/monsters/golem_memory_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/golem_memory_hit.png"
+      }
+    },
+    "hydra_deadlock": {
+      "id": "hydra_deadlock",
+      "name": "Deadlock Hydra",
+      "hp": 390,
+      "atk": 42,
+      "width": 48,
+      "height": 48,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/hydra_deadlock_idle1.png",
+          "/assets/custom/monsters/hydra_deadlock_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/hydra_deadlock_hit.png"
+      }
+    },
+    "lich_abyss": {
+      "id": "lich_abyss",
+      "name": "Abyssal Lich",
+      "hp": 440,
+      "atk": 46,
+      "width": 32,
+      "height": 32,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/lich_abyss_idle1.png",
+          "/assets/custom/monsters/lich_abyss_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/lich_abyss_hit.png"
+      }
+    },
+    "dragon_stack": {
+      "id": "dragon_stack",
+      "name": "Stack-Overflow Dragon",
+      "hp": 700,
+      "atk": 55,
+      "width": 48,
+      "height": 48,
+      "frames": {
+        "idle": [
+          "/assets/custom/monsters/dragon_stack_idle1.png",
+          "/assets/custom/monsters/dragon_stack_idle2.png"
+        ],
+        "hit": "/assets/custom/monsters/dragon_stack_hit.png"
+      }
+    }
+  },
+  "ranks": {
+    "ash_squire": {
+      "id": "ash_squire",
+      "name": "Ash Squire",
+      "minScore": 0,
+      "sprite": "/assets/custom/ranks/rank_ash_squire.png"
+    },
+    "iron_oath": {
+      "id": "iron_oath",
+      "name": "Iron Oath",
+      "minScore": 1000,
+      "sprite": "/assets/custom/ranks/rank_iron_oath.png"
+    },
+    "blood_knight": {
+      "id": "blood_knight",
+      "name": "Blood Knight",
+      "minScore": 1400,
+      "sprite": "/assets/custom/ranks/rank_blood_knight.png"
+    },
+    "shadow_warden": {
+      "id": "shadow_warden",
+      "name": "Shadow Warden",
+      "minScore": 1800,
+      "sprite": "/assets/custom/ranks/rank_shadow_warden.png"
+    },
+    "dread_lord": {
+      "id": "dread_lord",
+      "name": "Dread Lord",
+      "minScore": 2200,
+      "sprite": "/assets/custom/ranks/rank_dread_lord.png"
+    },
+    "abyssal_sovereign": {
+      "id": "abyssal_sovereign",
+      "name": "Abyssal Sovereign",
+      "minScore": 2600,
+      "sprite": "/assets/custom/ranks/rank_abyssal_sovereign.png"
+    }
+  },
+  "npcs": {
+    "npc_mentor": {
+      "frames": {
+        "idle": [
+          "/assets/custom/npcs/npc_mentor_idle1.png",
+          "/assets/custom/npcs/npc_mentor_idle2.png"
+        ]
+      }
+    },
+    "npc_blacksmith": {
+      "frames": {
+        "idle": [
+          "/assets/custom/npcs/npc_blacksmith_idle1.png",
+          "/assets/custom/npcs/npc_blacksmith_idle2.png"
+        ]
+      }
+    }
+  },
+  "fx": {
+    "slash": "/assets/custom/fx/slash_arc.png",
+    "coinXp": "/assets/custom/fx/coin_xp.png",
+    "projArrow": "/assets/custom/fx/proj_arrow.png",
+    "projMagic": "/assets/custom/fx/proj_magic.png",
+    "shieldBlock": "/assets/custom/fx/shield_block.png",
+    "katanaFlash": "/assets/custom/fx/vfx_katana_flash.png",
+    "fireSlash": "/assets/custom/fx/vfx_fire_slash.png",
+    "lightningBolt": "/assets/custom/fx/vfx_lightning_bolt.png",
+    "xSlash": "/assets/custom/fx/vfx_x_slash.png",
+    "scytheWave": "/assets/custom/fx/vfx_scythe_wave.png",
+    "runeCircle": "/assets/custom/fx/vfx_rune_circle.png"
+  }
+}

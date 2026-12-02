@@ -1,101 +1,95 @@
 import React from 'react';
-import { Trophy, ShieldAlert, Sparkles, Terminal, Flame } from 'lucide-react';
+import { Home, Menu, Swords, Terminal, Trophy, User } from 'lucide-react';
+import { t } from '../lib/i18n';
 
-export default function Navbar({ 
-  currentTrack, 
-  onSelectTrack, 
-  xp, 
-  streak, 
-  role, 
-  onOpenLeaderboard, 
-  onOpenAdmin 
+const TABS = [
+  { id: 'HOME', icon: Home, idLabel: 'Beranda', enLabel: 'Home' },
+  { id: 'PVP_BY1', icon: Swords, idLabel: 'Arena', enLabel: 'Arena' },
+  { id: 'LEADERBOARD', icon: Trophy, idLabel: 'Peringkat', enLabel: 'Ranks' },
+  { id: 'DASHBOARD', icon: User, idLabel: 'Profil', enLabel: 'Profile' },
+];
+
+export default function Navbar({
+  activeNavTab = 'HOME',
+  onSelectNavTab,
+  lang = 'id',
+  onToggleLanguage,
+  xp = 0,
+  username,
+  onOpenAccount,
+  onOpenMenu,
 }) {
-  const tracks = [
-    { id: 'python', label: 'Python', icon: '🐍' },
-    { id: 'cpp', label: 'C++', icon: '⚡' },
-    { id: 'javascript', label: 'JavaScript', icon: '✨' },
-  ];
+  const isEn = lang === 'en';
 
   return (
-    <header className="w-full bg-[#FFFFFF] border-b-4 border-[#1E2522] sticky top-0 z-40 px-4 py-3">
-      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-        
-        {/* Brand Logo */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 neo-box-olive flex items-center justify-center font-bold text-lg pixelated">
-            🎮
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-2xl tracking-tight text-[#1E2522]">
-                PIXEL<span className="text-[#7D8D39]">CODER</span>
-              </span>
-              <span className="text-[10px] uppercase font-mono font-bold px-1.5 py-0.5 bg-[#7D8D39] text-white border border-[#1E2522]">
-                v1.0 Beta
-              </span>
-            </div>
-            <p className="text-[11px] font-mono text-[#586526] -mt-0.5">
-              2D Educational Pixel-Art Game
-            </p>
-          </div>
-        </div>
+    <header className="sticky top-0 z-30 h-12 bg-[#141B2D] border-b-[3px] border-[#334155] text-[#F8FAFC]">
+      <div className="max-w-6xl h-full mx-auto px-2 sm:px-4 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onSelectNavTab && onSelectNavTab('HOME')}
+          className="flex items-center gap-2 shrink-0 cursor-pointer"
+          aria-label={t(lang, 'brand')}
+        >
+          <span className="w-7 h-7 bg-[#090D16] border-2 border-[#A3E635] flex items-center justify-center">
+            <Terminal className="w-4 h-4 text-[#A3E635] stroke-[2.25]" />
+          </span>
+          <span className="font-pixel text-[10px] text-[#A3E635] tracking-wider hidden sm:inline">PIXELCODER</span>
+        </button>
 
-        {/* Language Track Selector */}
-        <div className="flex items-center gap-2 bg-[#F3F6F4] p-1.5 border-3 border-[#1E2522] shadow-[2px_2px_0px_#1E2522]">
-          {tracks.map(t => {
-            const isActive = currentTrack === t.id;
+        <nav aria-label="Navigasi utama" className="flex items-center gap-0.5 bg-[#090D16] border-2 border-[#334155] p-0.5">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeNavTab === tab.id;
             return (
               <button
-                key={t.id}
-                onClick={() => onSelectTrack(t.id)}
-                className={`px-3 py-1 font-mono font-bold text-xs uppercase transition-all flex items-center gap-1.5 border-2 ${
-                  isActive 
-                    ? 'bg-[#7D8D39] text-white border-[#1E2522] shadow-[2px_2px_0px_#1E2522]' 
-                    : 'bg-white text-[#1E2522] border-transparent hover:border-[#1E2522]'
+                key={tab.id}
+                type="button"
+                onClick={() => onSelectNavTab && onSelectNavTab(tab.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 font-mono text-[10px] sm:text-[11px] font-bold uppercase cursor-pointer transition-colors ${
+                  active ? 'bg-[#A3E635] text-[#0B0F19]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
-                <span>{t.icon}</span>
-                <span>{t.label}</span>
+                <Icon className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">{isEn ? tab.enLabel : tab.idLabel}</span>
               </button>
             );
           })}
-        </div>
+        </nav>
 
-        {/* Player Stats & Modals */}
-        <div className="flex items-center gap-3">
-          {/* XP Badge */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#FEF3C7] border-3 border-[#1E2522] shadow-[3px_3px_0px_#1E2522] font-mono font-bold text-xs">
-            <Sparkles className="w-4 h-4 text-[#D97706]" />
-            <span className="text-[#92400E]">{xp} XP</span>
-          </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenMenu && (activeNavTab === 'ADVENTURE' || activeNavTab === 'PVP_BY1') && (
+            <button
+              type="button"
+              onClick={onOpenMenu}
+              className="w-7 h-7 bg-[#090D16] border-2 border-[#334155] flex items-center justify-center text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+              aria-label={isEn ? 'Open menu' : 'Buka menu'}
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
 
-          {/* Streak Badge */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#FEE2E2] border-3 border-[#1E2522] shadow-[3px_3px_0px_#1E2522] font-mono font-bold text-xs">
-            <Flame className="w-4 h-4 text-[#DC2626]" />
-            <span className="text-[#991B1B]">{streak} Day</span>
-          </div>
+          <span className="hidden lg:inline font-pixel text-[9px] text-[#FACC15] tabular-nums">{xp} XP</span>
 
-          {/* Leaderboard Button */}
-          <button 
-            onClick={onOpenLeaderboard}
-            className="neo-button neo-button-secondary text-xs px-3 py-1.5 gap-1.5 flex items-center"
-            title="Global Leaderboard"
+          <button
+            type="button"
+            onClick={() => onToggleLanguage && onToggleLanguage(isEn ? 'id' : 'en')}
+            className="px-2 py-1 bg-[#090D16] border-2 border-[#334155] font-mono text-[10px] font-bold text-[#22D3EE] uppercase cursor-pointer"
+            aria-label={isEn ? 'Ganti ke Indonesia' : 'Switch to English'}
           >
-            <Trophy className="w-4 h-4 text-[#7D8D39]" />
-            <span className="hidden sm:inline">Rankings</span>
+            {lang.toUpperCase()}
           </button>
 
-          {/* Admin Button */}
-          <button 
-            onClick={onOpenAdmin}
-            className="neo-button text-xs px-3 py-1.5 gap-1.5 flex items-center bg-[#1E2522] hover:bg-[#333E39] text-white"
-            title="Admin & Anti-Cheat Hub"
+          <button
+            type="button"
+            onClick={onOpenAccount}
+            className="max-w-[140px] px-2 py-1.5 border-2 font-mono text-[10px] font-bold uppercase flex items-center gap-1.5 cursor-pointer bg-[#1A2E1A] border-[#A3E635] text-[#A3E635]"
+            title={username}
           >
-            <ShieldAlert className="w-4 h-4 text-[#F59E0B]" />
-            <span className="hidden sm:inline">Admin</span>
+            <User className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline truncate">{username}</span>
           </button>
         </div>
-
       </div>
     </header>
   );

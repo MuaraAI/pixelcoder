@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:pipeline": "node scripts/verify-arcade-pipeline.mjs",
+    "validate": "oxlint && node scripts/verify-arcade-pipeline.mjs && vite build",
+    "docker:build": "docker build -t pixelcoder:latest .",
+    "docker:run": "docker run -d -p 8080:80 --name pixelcoder-web pixelcoder:latest"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

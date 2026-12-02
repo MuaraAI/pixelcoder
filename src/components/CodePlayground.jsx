@@ -1,280 +1,449 @@
-import React, { useState, useEffect } from 'react';
-import { Play, RotateCcw, Lightbulb, CheckCircle2, AlertCircle, BookOpen, Code2 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Copy,
+  Eye,
+  Lightbulb,
+  Play,
+  RotateCcw,
+} from 'lucide-react';
+import { parseStageHint } from '../lib/codeEvaluator';
+import { highlightCode } from '../lib/codeHighlight';
+import { t } from '../lib/i18n';
 
-export default function CodePlayground({ 
-  stage, 
-  onStageClear, 
-  isCleared,
-  onNextStage,
-  hasNextStage 
+export default function CodePlayground({
+  trackId,
+  stage,
+  lang = 'id',
+  savedDraft,
+  isEvaluating,
+  disabled,
+  evalResult,
+  weaponActionLabel = 'ATTACKING...',
+  executeLabel = null,
+  focusTrigger,
+  hideMenuBack = false,
+  gold = 0,
+  hintPrice = 0,
+  hintUnlocked = false,
+  onSaveDraft,
+  onRunAttack,
+  onBuyHint,
+  onBackToCommand,
+  onTypingProgress,
 }) {
-  const [code, setCode] = useState(stage.starterCode || '');
-  const [output, setOutput] = useState('');
-  const [isRunning, setIsRunning] = useState(false);
-  const [status, setStatus] = useState(isCleared ? 'cleared' : 'idle'); // 'idle' | 'cleared' | 'error'
-  const [errorMessage, setErrorMessage] = useState('');
-  const [showHint, setShowHint] = useState(false);
-
-  // Entropy capture for Anti-Cheat verification
-  const [mountTime] = useState(Date.now());
+  const stageKey = `${trackId}-${stage.stageNumber}`;
+  // A draft that is byte-identical to the reference solution is never replayed:
+  // the stage opens from the starter skeleton so the player solves it themself.
+  const opensSolved =
+    !!savedDraft && !!stage.solution && savedDraft.trim() === stage.solution.trim();
+  const [code, setCode] = useState(
+    opensSolved ? stage.starterCode ?? '' : savedDraft ?? stage.starterCode ?? ''
+  );
+  const [sidePanel, setSidePanel] = useState('none');
+  const [showSolution, setShowSolution] = useState(false);
+  const [copiedPattern, setCopiedPattern] = useState(false);
+  const [usedHintThisStage, setUsedHintThisStage] = useState(false);
+  const [noGoldNotice, setNoGoldNotice] = useState(false);
   const [keystrokes, setKeystrokes] = useState(0);
 
-  useEffect(() => {
-    setCode(stage.starterCode || '');
-    setOutput('');
-    setStatus(isCleared ? 'cleared' : 'idle');
-    setErrorMessage('');
-    setShowHint(false);
-    setKeystrokes(0);
-  }, [stage, isCleared]);
+  const stageOpenTimeRef = useRef(0);
+  const textareaRef = useRef(null);
+  const preRef = useRef(null);
+  const gutterRef = useRef(null);
 
-  const handleCodeChange = (e) => {
-    setCode(e.target.value);
-    setKeystrokes(prev => prev + 1);
+  useEffect(() => {
+    stageOpenTimeRef.current = Date.now();
+  }, []);
+
+  useEffect(() => {
+    if (focusTrigger >= 0 && textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, [focusTrigger]);
+
+  // One hint per stage, paid in gold. Already-unlocked stages reopen for free.
+  const requestHint = () => {
+    if (sidePanel === 'hint') {
+      setSidePanel('none');
+      return;
+    }
+    // Without a purchase handler (arena sparring) hints stay free.
+    if (!hintUnlocked && onBuyHint) {
+      if (!onBuyHint()) {
+        setNoGoldNotice(true);
+        return;
+      }
+    }
+    setNoGoldNotice(false);
+    setUsedHintThisStage(true);
+    setSidePanel('hint');
   };
 
-  const runEvaluation = () => {
-    setIsRunning(true);
-    setStatus('idle');
-    setErrorMessage('');
+  const requestHintRef = useRef(requestHint);
+  useEffect(() => {
+    requestHintRef.current = requestHint;
+  });
 
-    const elapsedMs = Date.now() - mountTime;
-
-    setTimeout(() => {
-      let simOutput = '';
-      let passed = false;
-
-      // Simulated interpreter / regex AST validation
-      try {
-        if (stage.regexMatch) {
-          const re = new RegExp(stage.regexMatch);
-          passed = re.test(code);
-        } else {
-          passed = code.replace(/\s+/g, '').includes(stage.solution.replace(/\s+/g, ''));
-        }
-
-        // Generate realistic simulated stdout
-        if (passed) {
-          simOutput = stage.expectedOutput;
-          setStatus('cleared');
-          setOutput(simOutput);
-
-          // Confetti celebration
-          confetti({
-            particleCount: 50,
-            spread: 60,
-            origin: { y: 0.7 },
-            colors: ['#7D8D39', '#F59E0B', '#1E2522']
-          });
-
-          onStageClear(stage.stageNumber, stage.xp, {
-            duration_ms: elapsedMs,
-            keystrokes,
-            codeLength: code.length
-          });
-        } else {
-          simOutput = `[Execution Failure]\nOutput did not match expected solution.\nExpected output format: ${stage.expectedOutput}\n\nTip: Review the syntax example in the Theory panel above!`;
-          setStatus('error');
-          setOutput(simOutput);
-          setErrorMessage('Validation tests failed. Check your logic and variable names!');
-        }
-      } catch (err) {
-        setStatus('error');
-        setOutput(`[Runtime Error]: ${err.message}`);
-        setErrorMessage(err.message);
-      } finally {
-        setIsRunning(false);
+  useEffect(() => {
+    const onKey = (e) => {
+      const inEditor = document.activeElement === textareaRef.current;
+      if ((e.altKey && e.key.toLowerCase() === 'h') || (!inEditor && e.key.toLowerCase() === 'h')) {
+        e.preventDefault();
+        requestHintRef.current();
       }
-    }, 600);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const hintMeta = useMemo(() => {
+    const parsed = parseStageHint(stage);
+    return {
+      ...parsed,
+      explanation: stage.hintExplanation || parsed.explanation,
+      codeSnippet: stage.hintCode || parsed.codeSnippet,
+    };
+  }, [stage]);
+
+  const highlightedHtml = useMemo(() => highlightCode(trackId, code), [trackId, code]);
+  const highlightedHintHtml = useMemo(
+    () => highlightCode(trackId, hintMeta.codeSnippet),
+    [trackId, hintMeta.codeSnippet]
+  );
+
+  const linesCount = Math.max(8, code.split('\n').length);
+  const ext = trackId === 'python' ? 'py' : trackId === 'cpp' ? 'cpp' : 'js';
+
+  const handleCodeChange = (e) => {
+    const val = e.target.value;
+    setCode(val);
+    setKeystrokes((k) => k + 1);
+    onSaveDraft?.(stageKey, val);
+    if (onTypingProgress && stage.solution) {
+      const pct = Math.min(98, Math.round((val.trim().length / Math.max(20, stage.solution.length)) * 100));
+      onTypingProgress(pct);
+    }
+  };
+
+  const handleScroll = (e) => {
+    const { scrollTop, scrollLeft } = e.target;
+    if (preRef.current) {
+      preRef.current.scrollTop = scrollTop;
+      preRef.current.scrollLeft = scrollLeft;
+    }
+    if (gutterRef.current) {
+      gutterRef.current.scrollTop = scrollTop;
+    }
+  };
+
+  const triggerRun = () => {
+    if (isEvaluating || disabled) return;
+    onRunAttack({
+      code,
+      usedHint: usedHintThisStage,
+      keystrokes,
+      durationMs: Math.max(100, Date.now() - (stageOpenTimeRef.current || Date.now())),
+    });
+  };
+
+  const handleKeyDown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      triggerRun();
+      return;
+    }
+
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const el = e.target;
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const indent = trackId === 'javascript' ? '  ' : '    ';
+      const next = code.slice(0, start) + indent + code.slice(end);
+      setCode(next);
+      onSaveDraft?.(stageKey, next);
+      requestAnimationFrame(() => {
+        el.selectionStart = el.selectionEnd = start + indent.length;
+      });
+    }
   };
 
   const handleReset = () => {
-    setCode(stage.starterCode || '');
-    setOutput('');
-    setStatus('idle');
-    setErrorMessage('');
+    const starter = stage.starterCode || '';
+    setCode(starter);
+    onSaveDraft?.(stageKey, starter);
+    textareaRef.current?.focus();
   };
 
-  const linesCount = Math.max(8, code.split('\n').length);
+  const handleCopyPattern = async () => {
+    if (!hintMeta.codeSnippet) return;
+    try {
+      await navigator.clipboard.writeText(hintMeta.codeSnippet);
+      setCopiedPattern(true);
+      setTimeout(() => setCopiedPattern(false), 1500);
+    } catch {
+      setCopiedPattern(false);
+    }
+  };
+
+  const hasError = evalResult && !evalResult.passed;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      
-      {/* Left Column: Theory & Instructions (w3schools style) */}
-      <div className="lg:col-span-5 flex flex-col gap-4">
-        
-        {/* Theory Card */}
-        <div className="neo-box p-4 bg-white">
-          <div className="flex items-center gap-2 pb-2 mb-3 border-b-2 border-[#1E2522]">
-            <BookOpen className="w-5 h-5 text-[#7D8D39]" />
-            <h3 className="font-extrabold text-base uppercase text-[#1E2522]">
-              Theory & Syllabus
-            </h3>
-            <span className="ml-auto font-mono text-[10px] bg-[#E7EEDB] px-2 py-0.5 border border-[#1E2522] text-[#586526] font-bold">
-              {stage.concept}
-            </span>
-          </div>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
+      <section
+        aria-label="Mission Briefing and Hints"
+        className="lg:col-span-5 arcade-panel p-3.5 flex flex-col gap-2.5 overflow-y-auto arcade-scroll min-h-0"
+      >
+        <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#334155]">
+          {!hideMenuBack ? (
+            <button
+              type="button"
+              onClick={onBackToCommand}
+              className="px-2 py-1 bg-[#090D16] hover:bg-[#1E293B] border border-[#334155] hover:border-[#22D3EE] text-[#94A3B8] hover:text-[#F8FAFC] font-mono text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{t(lang, 'battle.backToMenu')}</span>
+            </button>
+          ) : (
+            <span className="font-pixel text-[8px] text-[#FACC15]">DUEL QUEST</span>
+          )}
 
-          <div className="font-mono text-xs whitespace-pre-line text-[#1E2522] leading-relaxed bg-[#F3F6F4] p-3 border-2 border-[#1E2522] max-h-56 overflow-y-auto">
-            {stage.theory}
-          </div>
+          <span className="font-mono text-[10px] font-bold uppercase text-[#22D3EE] truncate">
+            {stage.concept}
+          </span>
         </div>
 
-        {/* Task & Challenge Card */}
-        <div className="neo-box p-4 bg-[#FEFDF9] border-[#1E2522]">
-          <div className="flex items-center justify-between pb-2 mb-2 border-b-2 border-[#1E2522]">
-            <div className="flex items-center gap-2">
-              <Code2 className="w-5 h-5 text-[#D97706]" />
-              <h4 className="font-extrabold text-sm uppercase text-[#1E2522]">
-                Stage Task Challenge
-              </h4>
+        <p className="font-display text-xs sm:text-sm font-semibold text-[#F8FAFC] leading-relaxed">
+          {stage.question}
+        </p>
+
+        <div className="bg-[#090D16] border border-[#334155] px-2.5 py-1.5 font-mono text-[11px] flex items-start gap-2">
+          <span className="text-[#94A3B8] shrink-0">{t(lang, 'battle.expectedOutput')}</span>
+          <code className="text-[#A3E635] whitespace-pre-wrap break-all">{stage.expectedOutput}</code>
+        </div>
+
+        {hasError && (
+          <div className="bg-[#090D16] border-2 border-[#F43F5E] p-2.5 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-[#F43F5E] shrink-0 mt-0.5" />
+            <div className="font-mono text-[11px] text-[#F8FAFC] leading-snug">
+              <span className="font-bold text-[#F43F5E] block">{t(lang, 'battle.strikeFailed')}</span>
+              <span>{evalResult.errorMessage}</span>
             </div>
-            <span className="font-mono text-xs font-bold px-2 py-0.5 bg-[#FEF3C7] border border-[#1E2522] text-[#B45309]">
-              +{stage.xp} XP
-            </span>
           </div>
+        )}
 
-          <p className="text-xs font-medium text-[#1E2522] leading-relaxed mb-3">
-            {stage.question}
-          </p>
-
-          <div className="bg-[#E7EEDB] border-2 border-[#1E2522] p-2.5 mb-3">
-            <span className="text-[10px] font-mono font-bold uppercase text-[#586526] block mb-1">
-              Expected Output:
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={requestHint}
+            className={`px-2.5 py-1 border-2 font-mono text-[11px] font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
+              sidePanel === 'hint'
+                ? 'bg-[#FACC15] text-[#0B0F19] border-[#05080F]'
+                : 'bg-[#090D16] text-[#FACC15] border-[#334155] hover:border-[#FACC15]'
+            }`}
+          >
+            <Lightbulb className="w-3.5 h-3.5" />
+            <span>
+              {hintUnlocked
+                ? t(lang, 'battle.hintBtn')
+                : t(lang, 'battle.hintBuyBtn', { cost: hintPrice })}
             </span>
-            <pre className="font-mono text-xs font-bold text-[#1E2522] whitespace-pre-wrap">
-              {stage.expectedOutput}
-            </pre>
-          </div>
+          </button>
 
-          {/* Hint Dropdown */}
-          <div className="flex flex-col gap-2">
+          <span
+            className={`px-2 py-1 border-2 font-mono text-[11px] font-bold ${
+              gold >= hintPrice || hintUnlocked
+                ? 'border-[#334155] text-[#FACC15] bg-[#090D16]'
+                : 'border-[#F43F5E] text-[#F43F5E] bg-[#090D16]'
+            }`}
+            title={t(lang, 'battle.goldLabel')}
+          >
+            {gold}G
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setSidePanel((p) => (p === 'theory' ? 'none' : 'theory'))}
+            className={`px-2.5 py-1 border-2 font-mono text-[11px] font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
+              sidePanel === 'theory'
+                ? 'bg-[#22D3EE] text-[#0B0F19] border-[#05080F]'
+                : 'bg-[#090D16] text-[#22D3EE] border-[#334155] hover:border-[#22D3EE]'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>{t(lang, 'battle.theoryBtn')}</span>
+          </button>
+
+          {sidePanel === 'hint' && !hideMenuBack && (
             <button
-              onClick={() => setShowHint(!showHint)}
-              className="text-xs font-mono font-bold text-[#586526] flex items-center gap-1.5 hover:underline"
+              type="button"
+              onClick={() => setShowSolution((s) => !s)}
+              className="px-2 py-1 border border-[#334155] bg-[#1E293B] hover:border-[#F43F5E] text-[#94A3B8] hover:text-[#F8FAFC] font-mono text-[10px] font-bold uppercase flex items-center gap-1 cursor-pointer ml-auto"
             >
-              <Lightbulb className="w-3.5 h-3.5" />
-              <span>{showHint ? 'Hide Hint' : 'Need a Hint?'}</span>
+              <Eye className="w-3 h-3" />
+              <span>{showSolution ? t(lang, 'battle.hideBtn') : t(lang, 'battle.solutionBtn')}</span>
             </button>
-            {showHint && (
-              <div className="bg-[#FEF9C3] p-2.5 border-2 border-[#1E2522] font-mono text-[11px] text-[#713F12]">
-                💡 <strong>Solution Peek:</strong>
-                <pre className="mt-1 bg-white p-1.5 border border-[#1E2522] overflow-x-auto text-[11px]">
+          )}
+        </div>
+
+        {noGoldNotice && (
+          <div className="bg-[#090D16] border-2 border-[#F43F5E] px-2.5 py-2 font-mono text-[11px] text-[#F43F5E] flex items-center justify-between gap-2">
+            <span>{t(lang, 'battle.hintNoGold', { cost: hintPrice })}</span>
+            <button
+              type="button"
+              onClick={() => setNoGoldNotice(false)}
+              className="px-1.5 border border-[#334155] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {sidePanel === 'hint' && (
+          <div className="bg-[#090D16] border-2 border-[#FACC15] p-2.5 flex flex-col gap-2">
+            <div>
+              <span className="font-pixel text-[8px] text-[#FACC15] block mb-1">
+                {t(lang, 'battle.explainHeading')}
+              </span>
+              <p className="font-display text-xs text-[#F8FAFC] leading-relaxed">
+                {hintMeta.explanation}
+              </p>
+            </div>
+            {hintMeta.codeSnippet && (
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-pixel text-[8px] text-[#22D3EE]">
+                    {t(lang, 'battle.patternHeading')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyPattern}
+                    className="px-1.5 py-0.5 bg-[#1E293B] border border-[#334155] hover:border-[#22D3EE] font-mono text-[10px] text-[#F8FAFC] flex items-center gap-1 cursor-pointer"
+                  >
+                    {copiedPattern ? (
+                      <>
+                        <Check className="w-3 h-3 text-[#A3E635]" />
+                        <span className="text-[#A3E635]">{t(lang, 'battle.copiedBtn')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3 text-[#22D3EE]" />
+                        <span>{t(lang, 'battle.copyBtn')}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <pre
+                  className="font-mono text-[11px] leading-5 bg-[#05080F] border border-[#334155] p-2 overflow-x-auto text-[#F8FAFC]"
+                  dangerouslySetInnerHTML={{ __html: highlightedHintHtml }}
+                />
+              </div>
+            )}
+            {showSolution && (
+              <div className="border-t border-[#334155] pt-2">
+                <span className="font-pixel text-[8px] text-[#A3E635] block mb-1">
+                  {t(lang, 'battle.refSolution')}
+                </span>
+                <pre className="font-mono text-[11px] bg-[#05080F] text-[#A3E635] p-2 border border-[#334155] overflow-x-auto">
                   {stage.solution}
                 </pre>
               </div>
             )}
           </div>
-        </div>
+        )}
 
-      </div>
+        {sidePanel === 'theory' && (
+          <pre className="bg-[#090D16] border-2 border-[#22D3EE] p-2.5 font-mono text-[11px] leading-relaxed text-[#F8FAFC] whitespace-pre-wrap overflow-x-auto">
+            {stage.theory}
+          </pre>
+        )}
+      </section>
 
-      {/* Right Column: Code Editor & Execution Terminal */}
-      <div className="lg:col-span-7 flex flex-col gap-4">
-        
-        {/* Editor Box */}
-        <div className="neo-box bg-[#1E2522] text-white overflow-hidden">
-          
-          {/* Editor Header Bar */}
-          <div className="bg-[#151B18] px-4 py-2 flex items-center justify-between border-b-2 border-black">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 bg-[#EF4444] rounded-full inline-block"></span>
-              <span className="w-2.5 h-2.5 bg-[#F59E0B] rounded-full inline-block"></span>
-              <span className="w-2.5 h-2.5 bg-[#10B981] rounded-full inline-block"></span>
-              <span className="font-mono text-xs text-gray-300 ml-2">solution_editor</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button 
-                onClick={handleReset}
-                className="text-[11px] font-mono text-gray-400 hover:text-white flex items-center gap-1 px-2 py-0.5 border border-gray-600 rounded"
-                title="Reset to starter code"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset
-              </button>
-            </div>
+      <section aria-label="Code Attack Editor" className="lg:col-span-7 arcade-panel bg-[#090D16] text-[#F8FAFC] overflow-hidden flex flex-col min-h-0">
+        <div className="bg-[#1E293B] px-3 py-1.5 border-b-[3px] border-[#334155] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 font-mono text-xs">
+            <span className="px-1.5 py-0.5 bg-[#A3E635] text-[#0B0F19] text-[10px] font-bold uppercase border border-[#05080F]">
+              {ext}
+            </span>
+            <span className="font-semibold text-[#F8FAFC]">
+              strike_{String(stage.stageNumber).padStart(2, '0')}.{ext}
+            </span>
           </div>
 
-          {/* Textarea with Line Numbers */}
-          <div className="flex bg-[#1E2522]">
-            <div className="py-3 px-2 font-mono text-xs text-gray-500 select-none text-right bg-[#181E1B] border-r border-gray-800">
-              {Array.from({ length: linesCount }, (_, i) => (
-                <div key={i} className="leading-6">{i + 1}</div>
-              ))}
-            </div>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="px-2 py-1 bg-[#090D16] hover:bg-[#141B2D] text-[#F8FAFC] border border-[#334155] hover:border-[#22D3EE] font-mono text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>{t(lang, 'battle.resetBtn')}</span>
+          </button>
+        </div>
+
+        <div className="flex bg-[#090D16] relative flex-1 min-h-[165px]">
+          <div
+            ref={gutterRef}
+            aria-hidden="true"
+            className="py-2.5 px-2.5 font-mono text-xs leading-6 text-[#64748B] select-none text-right bg-[#05080F] border-r border-[#1E293B] overflow-hidden w-10 shrink-0"
+          >
+            {Array.from({ length: linesCount }, (_, i) => (
+              <div key={i}>{i + 1}</div>
+            ))}
+          </div>
+
+          <div className="relative flex-1 overflow-hidden">
+            <pre
+              ref={preRef}
+              aria-hidden="true"
+              className="m-0 p-2.5 font-mono text-xs leading-6 whitespace-pre overflow-hidden pointer-events-none absolute inset-0 text-[#F8FAFC]"
+              dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+            />
             <textarea
+              ref={textareaRef}
               value={code}
               onChange={handleCodeChange}
-              spellCheck="false"
-              className="w-full h-56 p-3 bg-transparent text-[#E2E8F0] font-mono text-xs leading-6 outline-none resize-none"
-              placeholder="// Write your code solution here..."
+              onScroll={handleScroll}
+              onKeyDown={handleKeyDown}
+              disabled={disabled || isEvaluating}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoComplete="off"
+              aria-label="Solution code editor"
+              className="w-full h-full min-h-[165px] p-2.5 bg-transparent text-transparent caret-[#A3E635] font-mono text-xs leading-6 outline-none resize-none relative z-10 selection:bg-[#22D3EE]/30"
+              placeholder="// Insert code solution here..."
             />
           </div>
-
-          {/* Action Bar */}
-          <div className="bg-[#151B18] p-3 border-t-2 border-black flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-mono text-gray-400">
-              <span>Keystrokes: {keystrokes}</span>
-              <span>•</span>
-              <span className="text-[#10B981]">Anti-Cheat Active</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={runEvaluation}
-                disabled={isRunning}
-                className="neo-button text-xs py-2 px-4 gap-2 flex items-center bg-[#7D8D39] hover:bg-[#8fa042]"
-              >
-                <Play className="w-4 h-4 fill-white" />
-                <span>{isRunning ? 'Validating...' : 'Run & Submit'}</span>
-              </button>
-
-              {status === 'cleared' && hasNextStage && (
-                <button
-                  onClick={onNextStage}
-                  className="neo-button text-xs py-2 px-4 gap-1.5 flex items-center bg-[#F59E0B] text-[#1E2522] border-black hover:bg-[#fbbf24]"
-                >
-                  <span>Next Stage ❯</span>
-                </button>
-              )}
-            </div>
-          </div>
-
         </div>
 
-        {/* Output Console Box */}
-        <div className="neo-box p-3 bg-white">
-          <div className="flex items-center justify-between pb-1.5 mb-2 border-b-2 border-[#1E2522]">
-            <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#1E2522]">
-              <span className="w-2 h-2 bg-[#7D8D39] inline-block"></span>
-              <span>Execution Output & Diagnostics</span>
-            </div>
-            {status === 'cleared' && (
-              <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-[#586526] bg-[#E7EEDB] px-2 py-0.5 border border-[#1E2522]">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                PASSED (100%)
-              </span>
-            )}
-            {status === 'error' && (
-              <span className="flex items-center gap-1 text-[11px] font-mono font-bold text-[#DC2626] bg-[#FEE2E2] px-2 py-0.5 border border-[#1E2522]">
-                <AlertCircle className="w-3.5 h-3.5" />
-                FAILED
-              </span>
-            )}
-          </div>
+        <div className="bg-[#141B2D] px-3 py-2 border-t-[3px] border-[#334155] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span className="font-mono text-[11px] text-[#94A3B8]">
+            {t(lang, 'battle.sandboxReady')}
+          </span>
 
-          <div className="font-mono text-xs bg-[#1E2522] text-[#A7F3D0] p-3 border-2 border-[#1E2522] min-h-[90px] max-h-40 overflow-y-auto whitespace-pre-wrap">
-            {output ? output : (
-              <span className="text-gray-500 italic">
-                Press "Run & Submit" to compile and execute test cases...
-              </span>
+          <button
+            type="button"
+            onClick={triggerRun}
+            disabled={isEvaluating || disabled}
+            className="arcade-btn arcade-btn-lime font-pixel text-[9px] sm:text-[10px] px-4 py-2 gap-2"
+          >
+            {isEvaluating ? (
+              <>
+                <span className="w-2 h-2 bg-[#0B0F19] animate-pulse" aria-hidden="true" />
+                <span>{weaponActionLabel}</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 fill-[#0B0F19]" />
+                <span>{executeLabel || t(lang, 'battle.executeBtn')}</span>
+              </>
             )}
-          </div>
+          </button>
         </div>
-
-      </div>
-
+      </section>
     </div>
   );
 }
