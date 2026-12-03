@@ -1,0 +1,7 @@
+node_modules/
+out/
+.env
+public/clips/frames/
+.pw-profile/
+.capture.*
+public/audio/bgm.wav

@@ -1,0 +1,30 @@
+{
+  "name": "pixelcoder-promo",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "PixelCoder promo video (Remotion)",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render PixelCoderPromo out/pixelcoder-promo.mp4",
+    "still": "remotion still PixelCoderPromo",
+    "typecheck": "tsc --noEmit",
+    "audio": "node scripts/build-audio.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
+    "@remotion/media": "4.0.548",
+    "@remotion/transitions": "4.0.548",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "msedge-tts": "^2.1.1",
+    "playwright": "^1.56.1",
+    "typescript": "5.9.3"
+  }
+}

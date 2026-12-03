@@ -18,6 +18,10 @@ export default function Navbar({
   username,
   onOpenAccount,
   onOpenMenu,
+  onOpenLoadout,
+  heroName = '',
+  weaponName = '',
+  armorName = '',
 }) {
   const isEn = lang === 'en';
 
@@ -58,6 +62,25 @@ export default function Navbar({
         </nav>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenLoadout && (
+            <button
+              type="button"
+              onClick={onOpenLoadout}
+              title={
+                isEn
+                  ? `Hero: ${heroName} · Weapon: ${weaponName} · Armor: ${armorName}`
+                  : `Hero: ${heroName} · Senjata: ${weaponName} · Zirah: ${armorName}`
+              }
+              className="h-7 px-1.5 bg-[#090D16] border-2 border-[#334155] flex items-center gap-1.5 text-[#22D3EE] hover:text-[#F8FAFC] hover:border-[#22D3EE] cursor-pointer"
+              aria-label={isEn ? 'Open equipment' : 'Buka perlengkapan'}
+            >
+              <Swords className="w-4 h-4" />
+              <span className="hidden xl:inline font-mono text-[10px] font-bold uppercase">
+                {isEn ? 'Loadout' : 'Perlengkapan'}
+              </span>
+            </button>
+          )}
+
           {onOpenMenu && (activeNavTab === 'ADVENTURE' || activeNavTab === 'PVP_BY1') && (
             <button
               type="button"

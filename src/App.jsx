@@ -699,6 +699,18 @@ export default function App() {
         username={state.username}
         onOpenAccount={() => navigateTab('DASHBOARD')}
         onOpenMenu={() => setIsPauseMenuOpen(true)}
+        // Hidden mid-fight so a hero swap can never act as a free heal.
+        onOpenLoadout={
+          !gameMode.startsWith('BATTLE_')
+            ? () => {
+                setHasNewUnlock(false);
+                setArmoryState((s) => ({ open: true, tab: 'weapons', session: s.session + 1 }));
+              }
+            : undefined
+        }
+        heroName={heroStats.hero.name}
+        weaponName={heroStats.weapon.name}
+        armorName={heroStats.armor.name}
       />
 
       {gameMode === 'BATTLE_TRANSITION' && (

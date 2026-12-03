@@ -1,0 +1,9 @@
+promo
+node_modules
+dist
+pixelcoder.rar
+.dev-out.log
+.dev-err.log
+docs
+scripts
+supabase

@@ -156,7 +156,7 @@ Latar panggung pertempuran dan overworld kini berubah bertahap mengikuti perjala
 
 ## 6. Integrasi Supabase Auth, Riil Database & API Backend
 
-Token Supabase pengguna (`sbp_v0_5e01262c6485feb565de64b2734015513a0d3f6a`) dikonfigurasikan untuk mengelola:
+Token Supabase personal (sudah dicabut, sengaja tidak ditulis di repo) dipakai untuk mengelola:
 
 1. **Tabel `profiles`:**
    - `id (uuid, PK, ref auth.users)`
