@@ -14,6 +14,7 @@ import {
   isWeaponUnlocked,
 } from '../data/gameCatalog';
 import { t } from '../lib/i18n';
+import useDialogA11y from '../lib/useDialogA11y';
 import {
   createCombatAnimatorState,
   preloadCombatSprites,
@@ -59,6 +60,8 @@ export default function ArmoryDrawer({
 
   const dummyMonster = useMemo(() => getMonsterForStage(2), []);
   const previewStateRef = useRef(null);
+  const dialogRef = useRef(null);
+  useDialogA11y({ isOpen, onClose, containerRef: dialogRef });
 
   useEffect(() => {
     previewStateRef.current = {
@@ -139,10 +142,18 @@ export default function ArmoryDrawer({
   const activeCategoryMeta = WEAPON_CATEGORIES[activeHeroObj.weaponCategory];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#05080F]/80" role="dialog" aria-modal="true" aria-label="Armory and Bestiary">
-      <div className="w-full max-w-3xl bg-[#141B2D] border-l-[3px] border-[#94A3B8] shadow-[-6px_0_0_#05080F] flex flex-col h-full text-[#F8FAFC]">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#05080F]/80"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Armory and Bestiary"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
+    >
+      <div ref={dialogRef} className="w-full max-w-3xl bg-[#141B2D] border-l-[3px] border-[#94A3B8] shadow-[-6px_0_0_#05080F] flex flex-col h-full text-[#F8FAFC]">
         {/* Header */}
-        <div className="p-4 bg-[#1E293B] border-b-[3px] border-[#334155] flex items-center justify-between gap-2">
+        <div className="p-4 bg-[#1E293B] border-b-[3px] border-[#52627A] flex items-center justify-between gap-2">
           <div>
             <h2 className="font-display font-extrabold text-base sm:text-lg uppercase text-[#F8FAFC]">
               {t(lang, 'armory.title')}
@@ -154,7 +165,7 @@ export default function ArmoryDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="arcade-btn arcade-btn-dark w-9 h-9 p-0 shrink-0"
+            className="arcade-btn arcade-btn-dark w-11 h-11 p-0 shrink-0"
             aria-label="Close Armory"
           >
             <X className="w-5 h-5" />
@@ -162,8 +173,8 @@ export default function ArmoryDrawer({
         </div>
 
         {/* Live Animation Stage */}
-        <div className="bg-[#090D16] border-b-[3px] border-[#334155] p-3 flex flex-col sm:flex-row items-center gap-3">
-          <div className="relative border-2 border-[#334155] bg-[#0B0F19] shrink-0 overflow-hidden">
+        <div className="bg-[#090D16] border-b-[3px] border-[#52627A] p-3 flex flex-col sm:flex-row items-center gap-3">
+          <div className="relative border-2 border-[#52627A] bg-[#0B0F19] shrink-0 overflow-hidden">
             <canvas ref={canvasRef} width={720} height={236} className="w-[300px] sm:w-[320px] h-[106px] object-contain pixelated block" />
             <div className="arcade-scanlines absolute inset-0" aria-hidden="true" />
           </div>
@@ -196,7 +207,7 @@ export default function ArmoryDrawer({
         </div>
 
         {/* Section Tabs */}
-        <div className="px-4 py-2.5 bg-[#090D16] border-b-[3px] border-[#334155] flex flex-wrap gap-2">
+        <div className="px-4 py-2.5 bg-[#090D16] border-b-[3px] border-[#52627A] flex flex-wrap gap-2">
           {[
             { id: 'heroes', label: t(lang, 'armory.tabHeroes', { n: HERO_CLASSES.length }), icon: User },
             { id: 'weapons', label: t(lang, 'armory.tabWeapons', { n: WEAPONS.length }), icon: Swords },
@@ -213,7 +224,7 @@ export default function ArmoryDrawer({
                 className={`px-3 py-1.5 border-2 font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
                   active
                     ? 'bg-[#A3E635] text-[#0B0F19] border-[#05080F]'
-                    : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:border-[#22D3EE] hover:text-[#F8FAFC]'
+                    : 'bg-[#1E293B] text-[#94A3B8] border-[#52627A] hover:border-[#22D3EE] hover:text-[#F8FAFC]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -225,7 +236,7 @@ export default function ArmoryDrawer({
 
         {/* Filter Bar */}
         {(activeTab === 'weapons' || activeTab === 'armors' || activeTab === 'bestiary') && (
-          <div className="px-4 py-2 bg-[#141B2D] border-b-2 border-[#334155] flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 py-2 bg-[#141B2D] border-b-2 border-[#52627A] flex flex-wrap items-center justify-between gap-2">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2 top-1/2 -translate-y-1/2" />
               <input
@@ -233,7 +244,7 @@ export default function ArmoryDrawer({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t(lang, 'armory.searchPlaceholder')}
-                className="bg-[#090D16] text-[#F8FAFC] border-2 border-[#334155] pl-7 pr-2 py-1 font-mono text-xs w-44"
+                className="bg-[#090D16] text-[#F8FAFC] border-2 border-[#52627A] pl-7 pr-2 py-1 font-mono text-xs w-44"
               />
             </div>
 
@@ -245,7 +256,7 @@ export default function ArmoryDrawer({
                   className={`px-2 py-1 border font-mono text-[10px] font-bold uppercase cursor-pointer ${
                     classOnly
                       ? 'bg-[#22D3EE] text-[#0B0F19] border-[#05080F]'
-                      : 'bg-[#090D16] text-[#94A3B8] border-[#334155]'
+                      : 'bg-[#090D16] text-[#94A3B8] border-[#52627A]'
                   }`}
                 >
                   {classOnly ? t(lang, 'armory.classOnlyToggle') : t(lang, 'armory.showAllToggle')}
@@ -266,7 +277,7 @@ export default function ArmoryDrawer({
                       className={`px-2 py-1 border font-mono text-[10px] font-bold uppercase cursor-pointer ${
                         filterMode === f.id
                           ? 'bg-[#FACC15] text-[#0B0F19] border-[#05080F]'
-                          : 'bg-[#090D16] text-[#94A3B8] border-[#334155]'
+                          : 'bg-[#090D16] text-[#94A3B8] border-[#52627A]'
                       }`}
                     >
                       {f.label}
@@ -289,11 +300,11 @@ export default function ArmoryDrawer({
                   <div
                     key={hero.id}
                     className={`p-3 border-[3px] flex flex-col justify-between gap-2.5 ${
-                      isSelected ? 'bg-[#1A2E1A] border-[#A3E635]' : 'bg-[#1E293B] border-[#334155]'
+                      isSelected ? 'bg-[#1A2E1A] border-[#A3E635]' : 'bg-[#1E293B] border-[#52627A]'
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <div className="w-12 h-12 bg-[#090D16] border-2 border-[#334155] flex items-center justify-center shrink-0">
+                      <div className="w-12 h-12 bg-[#090D16] border-2 border-[#52627A] flex items-center justify-center shrink-0">
                         <img src={hero.frames.idle[0]} alt={hero.name} className="w-10 h-10 pixelated" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -309,7 +320,7 @@ export default function ArmoryDrawer({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#334155]">
+                    <div className="flex items-center justify-between pt-2 border-t border-[#52627A]">
                       <span className="font-mono text-[10px] text-[#A3E635]">
                         {isEn ? hero.perkLabel : hero.perkLabel_id}
                       </span>
@@ -340,7 +351,7 @@ export default function ArmoryDrawer({
 
           {activeTab === 'weapons' &&
             (filteredWeapons.length === 0 ? (
-              <div className="bg-[#090D16] border-2 border-[#334155] p-6 text-center space-y-2">
+              <div className="bg-[#090D16] border-2 border-[#52627A] p-6 text-center space-y-2">
                 <p className="font-mono text-xs text-[#94A3B8]">{t(lang, 'armory.emptyMsg')}</p>
                 <button type="button" onClick={resetFilters} className="arcade-btn arcade-btn-dark text-xs px-3 py-1.5">
                   {t(lang, 'armory.resetFilters')}
@@ -367,8 +378,8 @@ export default function ArmoryDrawer({
                         equipped
                           ? 'bg-[#1A2E1A] border-[#A3E635]'
                           : !classMatches
-                            ? 'bg-[#0F172A] border-[#334155] opacity-75'
-                            : 'bg-[#1E293B] border-[#334155]'
+                            ? 'bg-[#0F172A] border-[#52627A] opacity-75'
+                            : 'bg-[#1E293B] border-[#52627A]'
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -402,7 +413,7 @@ export default function ArmoryDrawer({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-[#334155] gap-2">
+                      <div className="flex items-center justify-between pt-2 border-t border-[#52627A] gap-2">
                         <span className="font-mono text-[10px] text-[#94A3B8] truncate">
                           {isEn ? catInfo?.label_en : catInfo?.label_id}
                         </span>
@@ -434,7 +445,7 @@ export default function ArmoryDrawer({
 
           {activeTab === 'armors' &&
             (filteredArmors.length === 0 ? (
-              <div className="bg-[#090D16] border-2 border-[#334155] p-6 text-center space-y-2">
+              <div className="bg-[#090D16] border-2 border-[#52627A] p-6 text-center space-y-2">
                 <p className="font-mono text-xs text-[#94A3B8]">{t(lang, 'armory.emptyMsg')}</p>
                 <button type="button" onClick={resetFilters} className="arcade-btn arcade-btn-dark text-xs px-3 py-1.5">
                   {t(lang, 'armory.resetFilters')}
@@ -452,7 +463,7 @@ export default function ArmoryDrawer({
                       onMouseEnter={() => setPreviewOverride({ type: 'armor', id: ar.id })}
                       onMouseLeave={() => setPreviewOverride(null)}
                       className={`p-3 border-[3px] flex flex-col justify-between gap-2 ${
-                        equipped ? 'bg-[#1A2E1A] border-[#A3E635]' : 'bg-[#1E293B] border-[#334155]'
+                        equipped ? 'bg-[#1A2E1A] border-[#A3E635]' : 'bg-[#1E293B] border-[#52627A]'
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -481,7 +492,7 @@ export default function ArmoryDrawer({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-[#334155]">
+                      <div className="flex items-center justify-between pt-2 border-t border-[#52627A]">
                         {unlocked ? (
                           <button
                             type="button"
@@ -507,7 +518,7 @@ export default function ArmoryDrawer({
           {activeTab === 'bestiary' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {filteredMonsters.map((m) => (
-                <div key={m.id} className="p-3 bg-[#1E293B] border-2 border-[#334155] flex items-start gap-3">
+                <div key={m.id} className="p-3 bg-[#1E293B] border-2 border-[#52627A] flex items-start gap-3">
                   <div className="w-12 h-12 bg-[#090D16] border-2 border-[#F43F5E] flex items-center justify-center shrink-0">
                     <img src={m.frames.idle[0]} alt={m.name} className="w-10 h-10 pixelated" />
                   </div>

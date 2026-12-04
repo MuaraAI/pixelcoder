@@ -139,7 +139,7 @@ export default function BattleScene({
                 </span>
               </div>
 
-              <div className="bg-[#090D16] border-2 border-[#334155] p-3 font-display text-sm sm:text-base text-[#F8FAFC] leading-relaxed">
+              <div className="bg-[#090D16] border-2 border-[#52627A] p-3 font-display text-sm sm:text-base text-[#F8FAFC] leading-relaxed">
                 {battleLog || t(lang, 'battle.encounterDefault', { monster: monster.name, weapon: heroStats.weapon.name })}
               </div>
             </div>
@@ -176,7 +176,7 @@ export default function BattleScene({
                 <span className="font-mono text-[11px] text-[#94A3B8]">{heroStats.weapon.name}</span>
               </div>
             ) : (
-              <div className="font-mono text-[11px] text-[#94A3B8] flex flex-wrap items-center justify-between gap-2 pt-2 border-t-2 border-[#334155]">
+              <div className="font-mono text-[11px] text-[#94A3B8] flex flex-wrap items-center justify-between gap-2 pt-2 border-t-2 border-[#52627A]">
                 <span>{t(lang, 'battle.challengeLabel')}: {stage.title} ({stage.concept})</span>
                 <span className={isStageCleared ? 'text-[#94A3B8]' : 'text-[#FACC15]'}>
                   {isStageCleared
@@ -312,7 +312,7 @@ export default function BattleScene({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t-2 border-[#334155]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t-2 border-[#52627A]">
             <span className="font-mono text-xs text-[#94A3B8]">{t(lang, 'battle.gateOpenedNote')}</span>
 
             <button

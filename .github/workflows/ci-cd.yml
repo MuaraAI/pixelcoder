@@ -42,6 +42,18 @@ jobs:
           ls -lh dist/assets/
           echo "Build finished successfully."
 
+      - name: Build Output Sanity Check
+        run: |
+          test -f dist/index.html || { echo "::error::dist/index.html missing"; exit 1; }
+          grep -q "<div id=\"root\">" dist/index.html || { echo "::error::index.html has no #root mount point"; exit 1; }
+          grep -qi "pixelcoder" dist/index.html || { echo "::error::built index.html is not PixelCoder (placeholder template?)"; exit 1; }
+          echo "OK: dist looks like PixelCoder."
+
+      - name: Dependency Vulnerability Report
+        run: |
+          npm audit --omit=dev --audit-level=high || \
+            echo "::warning::npm audit found high/critical advisories (non-blocking for now)"
+
   docker-build:
     name: Container Build & Verification
     needs: quality-and-build
@@ -65,6 +77,18 @@ jobs:
       - name: Verify Container Run & Health Check
         run: |
           docker run -d --name pixelcoder-test -p 8080:80 pixelcoder:test
-          sleep 5
-          curl -f http://localhost:8080/healthz || exit 1
-          docker stop pixelcoder-test
+          ok=0
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/healthz >/dev/null; then ok=1; break; fi
+            sleep 1
+          done
+          echo "--- container state ---"
+          docker ps -a --filter name=pixelcoder-test
+          echo "--- container logs ---"
+          docker logs pixelcoder-test || true
+          docker stop pixelcoder-test || true
+          if [ "$ok" != "1" ]; then
+            echo "::error::container did not answer /healthz on 127.0.0.1:8080 within 20s"
+            exit 1
+          fi
+          echo "container healthy"

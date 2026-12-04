@@ -8,8 +8,10 @@ import StageRoadmapDrawer from './components/StageRoadmapDrawer';
 import ArmoryDrawer from './components/ArmoryDrawer';
 import LandingHomeView from './components/LandingHomeView';
 import AuthGate from './components/AuthGate';
+import PublicHome from './components/PublicHome';
 import ErrorBoundary from './components/ErrorBoundary';
-import { normalizePath, pathForTab, tabForPath } from './lib/router';
+import { PUBLIC_TAB, normalizePath, pathForTab, tabForPath } from './lib/router';
+import useDialogA11y from './lib/useDialogA11y';
 
 // Page-level code splitting: the first paint only needs the home screen.
 const PvpArenaView = lazy(() => import('./components/PvpArenaView'));
@@ -31,9 +33,14 @@ import { goldReward, hintCost } from './lib/economy';
 import { t } from './lib/i18n';
 import { soundEngine } from './lib/soundEngine';
 import {
+  GUEST_SESSION,
+  GUEST_STAGE_LIMIT,
+  clearGuestSession,
   fetchPlayerProfile,
   getSavedAuthSession,
+  getSavedGuestSession,
   saveAuthSession,
+  saveGuestSession,
   loadGameState,
   logoutPlayerAccount,
   recordCombatTelemetry,
@@ -44,8 +51,26 @@ import {
 } from './lib/supabase';
 
 export default function App() {
-  const [state, setState] = useState(() => loadGameState());
-  const [authSession, setAuthSession] = useState(() => getSavedAuthSession());
+  const [authSession, setAuthSession] = useState(() => getSavedAuthSession() || getSavedGuestSession());
+  const isGuest = Boolean(authSession?.isGuest);
+  const [state, setState] = useState(() =>
+    loadGameState(!getSavedAuthSession() && Boolean(getSavedGuestSession()))
+  );
+  // 'login' | 'register' | null — the auth form is a page, the homepage stays public.
+  const [authScreen, setAuthScreen] = useState(null);
+  const [guestLimitOpen, setGuestLimitOpen] = useState(false);
+  const guestLimitRef = useRef(null);
+  // A guest who opens the auth page keeps their trial progress until the account exists.
+  const [guestReturnPending, setGuestReturnPending] = useState(false);
+  // A failed account sync must never look like a saved stage.
+  const [syncIssue, setSyncIssue] = useState(null);
+  const [syncRetrying, setSyncRetrying] = useState(false);
+
+  useDialogA11y({
+    isOpen: guestLimitOpen,
+    onClose: () => setGuestLimitOpen(false),
+    containerRef: guestLimitRef,
+  });
   const [currentTrackId, setCurrentTrackId] = useState('python');
   const [currentStageNumber, setCurrentStageNumber] = useState(1);
 
@@ -71,18 +96,30 @@ export default function App() {
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [hasNewUnlock, setHasNewUnlock] = useState(false);
 
-  // One URL per page: /, /play, /arena, /leaderboard, /dashboard.
-  const navigateTab = useCallback((tab, { replace = false } = {}) => {
+  // One URL per page: / (public homepage), /beranda, /play, /arena, /leaderboard, /dashboard.
+  const navigateTab = useCallback((tab, { replace = false, forcePublic = false } = {}) => {
+    // "/" is the public homepage; a guest's in-app home is /play so the two never collide.
+    const target = isGuest && tab === 'HOME' && !forcePublic ? 'ADVENTURE' : tab;
     if (typeof window !== 'undefined') {
-      const path = pathForTab(tab);
+      const path = pathForTab(target);
       if (normalizePath(window.location.pathname) !== path) {
-        window.history[replace ? 'replaceState' : 'pushState']({ tab }, '', path);
+        window.history[replace ? 'replaceState' : 'pushState']({ tab: target }, '', path);
       }
     }
-    setActiveNavTab(tab);
-    if (tab === 'ADVENTURE') setGameMode('OVERWORLD');
-    else if (tab === 'PVP_BY1') setGameMode('PVP_BY1');
-  }, []);
+    setActiveNavTab(target);
+    if (target === 'ADVENTURE') setGameMode('OVERWORLD');
+    else if (target === 'PVP_BY1') setGameMode('PVP_BY1');
+  }, [isGuest]);
+
+  useEffect(() => {
+    // A guest has no beranda (it needs an account), so /beranda sends them to the trial.
+    if (isGuest && activeNavTab === 'HOME') {
+      setActiveNavTab('ADVENTURE');
+      if (typeof window !== 'undefined' && normalizePath(window.location.pathname) !== '/play') {
+        window.history.replaceState({ tab: 'ADVENTURE' }, '', '/play');
+      }
+    }
+  }, [isGuest, activeNavTab]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -97,14 +134,27 @@ export default function App() {
 
   useEffect(() => {
     const titles = {
-      HOME: 'PixelCoder',
+      PUBLIC: 'PixelCoder',
+      HOME: 'Beranda · PixelCoder',
       ADVENTURE: 'Petualangan · PixelCoder',
-      PVP_BY1: 'Arena By1 · PixelCoder',
+      PVP_BY1: 'Arena 1v1 · PixelCoder',
       LEADERBOARD: 'Peringkat · PixelCoder',
       DASHBOARD: 'Profil · PixelCoder',
     };
+    const onAuthPage = (authScreen || (!authSession && activeNavTab === 'HOME'));
+    if (onAuthPage) {
+      document.title = authScreen === 'register' ? 'Daftar · PixelCoder' : 'Masuk · PixelCoder';
+      return;
+    }
     document.title = titles[activeNavTab] || 'PixelCoder';
-  }, [activeNavTab]);
+  }, [activeNavTab, authScreen, authSession]);
+
+  // Screen readers use the document language, so it has to follow the UI toggle.
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = state.language === 'en' ? 'en' : 'id';
+    }
+  }, [state.language]);
 
   const timersRef = useRef([]);
   const clearTimers = useCallback(() => {
@@ -156,9 +206,9 @@ export default function App() {
 
   // Debounced: the draft autosave fires on every keystroke.
   useEffect(() => {
-    const id = setTimeout(() => saveGameState(state), 400);
+    const id = setTimeout(() => saveGameState(state, isGuest), 400);
     return () => clearTimeout(id);
-  }, [state]);
+  }, [state, isGuest]);
 
   // Hero switch or login can lower maxHp; HP must never sit above the bar.
   useEffect(() => {
@@ -199,10 +249,14 @@ export default function App() {
 
   const navigateStage = useCallback(
     (nextTrackId, nextStageNum, spawnOpts = { x: 150, y: 304, cooldownMs: 400 }) => {
-      const targetCleared = (state.clearedStages[nextTrackId] || []).includes(nextStageNum);
-      const targetMonster = getMonsterForStage(nextStageNum);
+      // Guest is a trial: two stages per track, then the account prompt takes over.
+      const capped = isGuest && Number(nextStageNum) > GUEST_STAGE_LIMIT;
+      const stageNum = capped ? GUEST_STAGE_LIMIT : nextStageNum;
+      if (capped) setGuestLimitOpen(true);
+      const targetCleared = (state.clearedStages[nextTrackId] || []).includes(stageNum);
+      const targetMonster = getMonsterForStage(stageNum);
       setCurrentTrackId(nextTrackId);
-      setCurrentStageNumber(nextStageNum);
+      setCurrentStageNumber(stageNum);
       setMonsterHp(targetCleared ? 0 : targetMonster.maxHp);
       setHeroHp((hp) => Math.min(hp, heroStats.maxHp));
       setEvalResult(null);
@@ -217,7 +271,7 @@ export default function App() {
         rev: prev.rev + 1,
       }));
     },
-    [state.clearedStages, heroStats.maxHp]
+    [state.clearedStages, heroStats.maxHp, isGuest]
   );
 
   // Drafts are namespaced per account: a blob left by another login must never
@@ -398,7 +452,7 @@ export default function App() {
       const estimatedGain = isFirstClear ? currentStage.xp + (isCrit ? 20 : 0) : 0;
 
       const syncRes = await syncVerifiedStageClear({
-        username: authSession ? state.username : '',
+        username: isGuest ? '' : state.username,
         trackId: currentTrackId,
         stageNumber: currentStageNumber,
         heroId: state.selectedHero,
@@ -413,7 +467,31 @@ export default function App() {
         totalXp: state.xp + estimatedGain,
         clearedStages: nextClearedMap,
       });
-      const xpEarned = syncRes.xpAwarded;
+      // The stage is won locally either way; a rejected write must be visible, not silent.
+      if (!isGuest && syncRes.mode === 'sync_failed') {
+        setSyncIssue({
+          stageLabel: `${currentTrack.name} · Stage ${currentStageNumber}`,
+          reason: syncRes.reason || 'unknown',
+          payload: {
+            username: state.username,
+            trackId: currentTrackId,
+            stageNumber: currentStageNumber,
+            heroId: state.selectedHero,
+            weaponId: state.equippedWeapon,
+            armorId: state.equippedArmor,
+            monsterId: stageMonster.id,
+            usedHint,
+            isCrit,
+            executionMs: result.executionMs,
+            baseStageXp: currentStage.xp,
+            isFirstClear,
+            totalXp: state.xp + estimatedGain,
+            clearedStages: nextClearedMap,
+          },
+        });
+      }
+      // Guest progress is local only: no row, no leaderboard entry.
+      const xpEarned = isGuest ? currentStage.xp + (isCrit ? 20 : 0) : syncRes.xpAwarded;
 
       recordCombatTelemetry({
         username: state.username,
@@ -611,7 +689,16 @@ export default function App() {
   };
 
   const handleAuthSuccess = (profile) => {
+    clearGuestSession();
+    setGuestReturnPending(false);
+    setSyncIssue(null);
+    setAuthScreen(null);
     setAuthSession(profile);
+    // A signed-in player lands on the in-game home, "/" stays the public homepage.
+    setActiveNavTab('HOME');
+    if (typeof window !== 'undefined' && normalizePath(window.location.pathname) !== '/beranda') {
+      window.history.replaceState({ tab: 'HOME' }, '', '/beranda');
+    }
     const chosenHero = profile.selected_hero || state.selectedHero;
     const xpVal = Number.isFinite(Number(profile.total_xp)) ? Number(profile.total_xp) : state.xp;
     const defaultWp = getDefaultWeaponForHero(chosenHero, xpVal).id;
@@ -638,6 +725,74 @@ export default function App() {
         javascript: profile.cleared_stages?.javascript || [],
       },
     }));
+  };
+
+  const openAuthScreen = (mode) => {
+    setGuestLimitOpen(false);
+    if (isGuest) {
+      // Keep the guest flag on disk while the auth page is open: a cancelled signup
+      // must give the trial back instead of deleting the cleared stages.
+      setGuestReturnPending(true);
+      setAuthSession(null);
+    }
+    setAuthScreen(mode);
+  };
+
+  // Back from an anonymous /beranda visit returns to the public homepage, not a loop.
+  const backToPublicHome = () => {
+    setAuthScreen(null);
+    setActiveNavTab(PUBLIC_TAB);
+    if (typeof window !== 'undefined' && normalizePath(window.location.pathname) !== '/') {
+      window.history.replaceState({ tab: PUBLIC_TAB }, '', '/');
+    }
+  };
+
+  const closeAuthScreen = () => {    setAuthScreen(null);
+    if (guestReturnPending) {
+      setGuestReturnPending(false);
+      const guest = getSavedGuestSession();
+      if (guest) {
+        setAuthSession(guest);
+        setState(loadGameState(true));
+      }
+    }
+  };
+
+  const retryStageSync = async () => {
+    if (!syncIssue?.payload || syncRetrying) return;
+    setSyncRetrying(true);
+    // The claim RPC is idempotent, so a retry cannot duplicate the stage clear
+    // and cannot overwrite another session's XP.
+    const res = await syncVerifiedStageClear({ ...syncIssue.payload, retryProfileOnly: true });
+    setSyncRetrying(false);
+    if (res.synced) {
+      setSyncIssue(null);
+    } else {
+      setSyncIssue((prev) =>
+        prev ? { ...prev, reason: res.reason || prev.reason, attempts: (prev.attempts || 1) + 1 } : prev
+      );
+    }
+  };
+
+  const handlePlayAsGuest = () => {
+    saveGuestSession();
+    setAuthSession({ ...GUEST_SESSION });
+    setState(loadGameState(true));
+    // "/" stays the public homepage; the trial itself lives at /play.
+    setActiveNavTab('ADVENTURE');
+    if (typeof window !== 'undefined' && normalizePath(window.location.pathname) !== '/play') {
+      window.history.replaceState({ tab: 'ADVENTURE' }, '', '/play');
+    }
+  };
+
+  const handleLeaveGuest = () => {
+    clearGuestSession();
+    setAuthSession(null);
+    setActiveNavTab(PUBLIC_TAB);
+    // Leaving the trial returns to the public homepage, URL included.
+    if (typeof window !== 'undefined' && normalizePath(window.location.pathname) !== '/') {
+      window.history.replaceState({ tab: PUBLIC_TAB }, '', '/');
+    }
   };
 
   // The cached session can lag behind the account row (XP grants, rank changes), so the
@@ -678,18 +833,47 @@ export default function App() {
     (state.clearedStages.cpp?.length || 0) +
     (state.clearedStages.javascript?.length || 0);
 
-  if (!authSession) {
+  // "/" is always the public homepage (for guests and signed-in players alike).
+  // The in-game home ("Beranda") is a separate page at /beranda, so the landing URL
+  // is never hijacked just because a session exists in localStorage.
+  // Beranda needs an account: an anonymous visit shows the sign-in page instead of
+  // silently rendering the landing page at the wrong URL.
+  const berandaNeedsAccount = !authSession && activeNavTab === 'HOME';
+  if (!authSession || activeNavTab === PUBLIC_TAB) {
+    if (authScreen || berandaNeedsAccount) {
+      return (
+        <AuthGate
+          lang={lang}
+          initialMode={authScreen || 'login'}
+          onBack={berandaNeedsAccount ? backToPublicHome : closeAuthScreen}
+          onPlayGuest={handlePlayAsGuest}
+          onToggleLanguage={(nextLang) => setState((p) => ({ ...p, language: nextLang }))}
+          onAuthenticated={handleAuthSuccess}
+        />
+      );
+    }
     return (
-      <AuthGate
+      <PublicHome
         lang={lang}
         onToggleLanguage={(nextLang) => setState((p) => ({ ...p, language: nextLang }))}
-        onAuthenticated={handleAuthSuccess}
+        onLogin={() => setAuthScreen('login')}
+        onRegister={() => setAuthScreen('register')}
+        onPlayGuest={handlePlayAsGuest}
+        accountName={authSession && !isGuest ? state.username : ''}
+        onEnter={authSession && !isGuest ? () => navigateTab('HOME') : undefined}
+        onArena={authSession && !isGuest ? () => navigateTab('PVP_BY1') : undefined}
       />
     );
   }
 
   return (
     <div className="min-h-screen lg:h-screen bg-[#0B0F19] text-[#F8FAFC] flex flex-col lg:overflow-hidden">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-2 focus:left-2 focus:px-3 focus:py-2 focus:bg-[#A3E635] focus:text-[#0B0F19] focus:font-mono focus:text-xs focus:font-bold focus:border-2 focus:border-[#05080F]"
+      >
+        {lang === 'en' ? 'Skip to content' : 'Lompat ke konten'}
+      </a>
       <Navbar
         activeNavTab={activeNavTab}
         onSelectNavTab={navigateTab}
@@ -711,7 +895,98 @@ export default function App() {
         heroName={heroStats.hero.name}
         weaponName={heroStats.weapon.name}
         armorName={heroStats.armor.name}
+        isGuest={isGuest}
+        onOpenAuth={() => openAuthScreen('register')}
       />
+
+      {syncIssue && (
+        <div className="w-full max-w-6xl mx-auto px-3 sm:px-4 pt-3">
+          <div
+            role="alert"
+            className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 border-[3px] border-[#FACC15] bg-[#241E0B] px-3 py-2.5"
+          >
+            <div className="flex-1 min-w-0">
+              <p className="font-pixel text-[9px] text-[#FACC15] tracking-wider">
+                {lang === 'en' ? 'PROGRESS NOT SAVED' : 'PROGRES BELUM TERSIMPAN'}
+              </p>
+              <p className="font-mono text-[11px] text-[#CBD5E1] mt-1 break-words">
+                {syncIssue.stageLabel}
+                {syncIssue.reason ? ` — ${syncIssue.reason}` : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={retryStageSync}
+                disabled={syncRetrying}
+                aria-busy={syncRetrying}
+                className="arcade-btn arcade-btn-lime font-pixel text-[9px] px-3 py-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {syncRetrying
+                  ? lang === 'en' ? 'RETRYING...' : 'MENCOBA...'
+                  : lang === 'en' ? 'RETRY' : 'COBA LAGI'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSyncIssue(null)}
+                className="font-mono text-[10px] text-[#94A3B8] hover:text-[#F8FAFC] underline underline-offset-4 px-2 py-2"
+              >
+                {lang === 'en' ? 'Dismiss' : 'Tutup'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {guestLimitOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#05080F]/85 flex items-center justify-center p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setGuestLimitOpen(false);
+          }}
+        >
+          <div
+            ref={guestLimitRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guest-limit-title"
+            aria-describedby="guest-limit-body"
+            className="w-full max-w-sm bg-[#141B2D] border-[3px] border-[#A3E635] shadow-[5px_5px_0_#05080F] p-5 text-center"
+          >
+            <p id="guest-limit-title" className="font-pixel text-[10px] text-[#A3E635] tracking-wider">
+              {lang === 'en' ? 'GUEST LIMIT' : 'BATAS TAMU'}
+            </p>
+            <p id="guest-limit-body" className="font-mono text-xs text-[#F8FAFC] mt-3 leading-relaxed">
+              {lang === 'en'
+                ? `Guest stops at stage ${GUEST_STAGE_LIMIT}. Create an account to keep your progress.`
+                : `Tamu cuma sampai stage ${GUEST_STAGE_LIMIT}. Bikin akun biar progresmu tersimpan.`}
+            </p>
+            <div className="flex flex-col gap-2 mt-4">
+              <button
+                type="button"
+                onClick={() => openAuthScreen('register')}
+                className="arcade-btn arcade-btn-lime font-pixel text-[10px] py-2.5"
+              >
+                {lang === 'en' ? 'CREATE ACCOUNT' : 'BUAT AKUN'}
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthScreen('login')}
+                className="arcade-btn font-pixel text-[10px] py-2.5"
+              >
+                {lang === 'en' ? 'SIGN IN' : 'MASUK'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuestLimitOpen(false)}
+                className="inline-flex items-center min-h-11 px-2 font-mono text-[10px] text-[#94A3B8] hover:text-[#F8FAFC] underline underline-offset-4 cursor-pointer"
+              >
+                {lang === 'en' ? `Keep trying stage ${GUEST_STAGE_LIMIT}` : `Tetap di stage ${GUEST_STAGE_LIMIT}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {gameMode === 'BATTLE_TRANSITION' && (
         <div
@@ -720,15 +995,19 @@ export default function App() {
         />
       )}
 
-      <main className="flex-1 w-full max-w-6xl mx-auto p-3 sm:p-4 flex flex-col min-h-0 lg:h-[calc(100vh-48px)] overflow-y-auto">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-6xl mx-auto p-3 sm:p-4 flex flex-col min-h-0 overflow-y-auto">
         <Suspense
           fallback={
             <div className="flex-1 flex items-center justify-center font-pixel text-[10px] text-[#94A3B8]">
-              LOADING...
+              {lang === 'en' ? 'LOADING...' : 'MEMUAT...'}
             </div>
           }
         >
-        <ErrorBoundary key={`${activeNavTab}-${gameMode}`}>
+        <ErrorBoundary
+          key={`${activeNavTab}-${gameMode}`}
+          lang={lang}
+          onBack={() => navigateTab('HOME', { replace: true })}
+        >
         {activeNavTab === 'HOME' ? (
           <LandingHomeView
             lang={lang}
@@ -778,10 +1057,16 @@ export default function App() {
               setAuthSession((session) => ({ ...session, ...updated }));
               setState((prev) => ({ ...prev, username: updated.username || prev.username }));
             }}
+            isGuest={isGuest}
+            onOpenAuth={openAuthScreen}
             onLogout={() => {
-              logoutPlayerAccount();
-              setAuthSession(null);
-              navigateTab('HOME', { replace: true });
+              if (isGuest) {
+                handleLeaveGuest();
+              } else {
+                logoutPlayerAccount();
+                setAuthSession(null);
+              }
+              navigateTab('HOME', { replace: true, forcePublic: true });
             }}
           />
         ) : activeNavTab === 'LEADERBOARD' ? (
@@ -791,6 +1076,36 @@ export default function App() {
             onPlayArena={() => navigateTab('PVP_BY1')}
           />
         ) : (gameMode === 'PVP_BY1' || activeNavTab === 'PVP_BY1') ? (
+          isGuest ? (
+            <div className="flex-1 flex items-center justify-center">
+              <div className="w-full max-w-sm bg-[#141B2D] border-[3px] border-[#F43F5E] shadow-[5px_5px_0_#05080F] p-5 text-center">
+                <p className="font-pixel text-[10px] text-[#F43F5E] tracking-wider">
+                  {lang === 'en' ? 'ARENA NEEDS AN ACCOUNT' : 'ARENA BUTUH AKUN'}
+                </p>
+                <p className="font-mono text-[11px] text-[#94A3B8] mt-2 leading-relaxed">
+                  {lang === 'en'
+                    ? 'Match results go to the leaderboard, so duels are account only.'
+                    : 'Hasil duel masuk papan peringkat, jadi arena khusus akun.'}
+                </p>
+                <div className="flex flex-col gap-2 mt-4">
+                  <button
+                    type="button"
+                    onClick={() => openAuthScreen('register')}
+                    className="arcade-btn arcade-btn-lime font-pixel text-[10px] py-2.5"
+                  >
+                    {lang === 'en' ? 'CREATE ACCOUNT' : 'BUAT AKUN'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateTab('ADVENTURE')}
+                    className="arcade-btn font-pixel text-[10px] py-2.5"
+                  >
+                    {lang === 'en' ? 'BACK TO ADVENTURE' : 'KEMBALI KE PETUALANGAN'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
           <PvpArenaView
             lang={lang}
             username={state.username}
@@ -831,6 +1146,7 @@ export default function App() {
               }));
             }}
           />
+          )
         ) : gameMode === 'OVERWORLD' ? (
           <OverworldView
             track={currentTrack}

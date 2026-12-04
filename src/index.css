@@ -1,22 +1,6 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
-    --arcade-bg: #0B0F19;
-    --arcade-panel: #141B2D;
-    --arcade-slot: #1E293B;
-    --arcade-code: #090D16;
-    --arcade-border: #334155;
-    --arcade-border-hi: #94A3B8;
-    --arcade-ink: #F8FAFC;
-    --arcade-muted: #94A3B8;
-    --arcade-lime: #A3E635;
-    --arcade-gold: #FACC15;
-    --arcade-crimson: #F43F5E;
-    --arcade-cyan: #22D3EE;
-    --arcade-violet: #A855F7;
-  }
-
   body {
     background-color: var(--arcade-bg);
     color: var(--arcade-ink);
@@ -27,11 +11,26 @@
   }
 
   button:focus-visible,
+  a:focus-visible,
+  [role='button']:focus-visible,
+  [tabindex]:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
     outline: 2px solid #22D3EE;
     outline-offset: 2px;
+  }
+}
+
+/* Phones are touch-first: every arcade button gets a 44px tap target even when
+   the desktop layout keeps it visually small (room code join, X close, etc.). */
+@media (max-width: 640px) {
+  .arcade-btn {
+    min-height: 44px;
+  }
+
+  .arcade-btn[aria-label] {
+    min-width: 44px;
   }
 }
 
@@ -66,16 +65,16 @@
 
 /* Arcade Cabinet Panels & Physical Push Buttons (.deslop/recipes.md v3.0) */
 .arcade-panel {
-  background-color: #141B2D;
-  border: 3px solid #334155;
-  box-shadow: 4px 4px 0px #05080F;
+  background-color: var(--surface);
+  border: 3px solid var(--line);
+  box-shadow: 4px 4px 0px #05080f;
   border-radius: 0;
 }
 
 .arcade-modal {
-  background-color: #141B2D;
-  border: 3px solid #94A3B8;
-  box-shadow: 6px 6px 0px #05080F;
+  background-color: var(--surface);
+  border: 3px solid var(--ink-mute);
+  box-shadow: 6px 6px 0px #05080f;
   border-radius: 0;
 }
 
@@ -106,9 +105,9 @@
 }
 
 .arcade-btn:disabled {
-  background-color: #334155;
-  color: #64748B;
-  border-color: #1E293B;
+  background-color: var(--surface-2);
+  color: var(--ink-mute);
+  border-color: var(--line);
   box-shadow: none;
   cursor: not-allowed;
 }
@@ -130,10 +129,10 @@
 }
 
 .arcade-btn-dark {
-  background-color: #1E293B;
-  color: #F8FAFC;
-  border: 2px solid #334155;
-  box-shadow: 0 3px 0 #05080F;
+  background-color: var(--surface-2);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  box-shadow: 0 3px 0 #05080f;
 }
 
 .arcade-btn-dark:hover:not(:disabled) {
@@ -146,7 +145,7 @@
 .tok-kw { color: #A3E635; font-weight: 600; }
 .tok-str { color: #FACC15; }
 .tok-num { color: #22D3EE; }
-.tok-cmt { color: #64748B; font-style: italic; }
+.tok-cmt { color: var(--ink-mute); font-style: italic; }
 
 /* Dark Arcade Scrollbars */
 .arcade-scroll::-webkit-scrollbar {
@@ -157,10 +156,10 @@
   background: #090D16;
 }
 .arcade-scroll::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: var(--line);
 }
 .arcade-scroll::-webkit-scrollbar-thumb:hover {
-  background: #64748B;
+  background: var(--line-hi);
 }
 
 @keyframes encounterFlash {
@@ -174,12 +173,21 @@
   animation: encounterFlash 0.34s steps(4, end) forwards;
 }
 
+@keyframes heroBob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -6px); }
+}
+
+.animate-hero-bob {
+  animation: heroBob 1.6s steps(2, end) infinite;
+}
+
 /* Turn-Based Command Menu Button (.deslop/recipes.md v4.0) */
 .arcade-command-btn {
-  background-color: #1E293B;
-  color: #F8FAFC;
-  border: 3px solid #334155;
-  box-shadow: 0 4px 0 #05080F;
+  background-color: var(--surface-2);
+  color: var(--ink);
+  border: 3px solid var(--line);
+  box-shadow: 0 4px 0 #05080f;
   border-radius: 0;
   transition: transform 0.09s ease, box-shadow 0.09s ease, border-color 0.1s ease, color 0.1s ease, background-color 0.1s ease;
   cursor: pointer;
@@ -205,3 +213,204 @@
   cursor: not-allowed;
   pointer-events: none;
 }
+
+/* ---------------------------------------------------------------
+   Design layer v2: one accent (lime), one neutral temperature,
+   sharp radius everywhere, motion limited to transform/opacity.
+   Layer scale (A8): content 0, sticky 30, dropdown 40, overlay 50,
+   modal 60, toast 70. No value outside this scale.
+   --------------------------------------------------------------- */
+/* ---------------------------------------------------------------
+   Single palette. Everything below (and every `arcade-*` consumer)
+   reads from these values; there is no second token set.
+   Contrast is measured against --bg #0B0F19:
+     --ink-mute 7.47:1, --line 3.09:1, --line-hi 4.02:1.
+   --------------------------------------------------------------- */
+:root {
+  --bg: #0b0f19;
+  --surface: #141b2d;
+  --surface-2: #1e293b;
+  --code-bg: #090d16;
+  --ink: #f8fafc;
+  --ink-dim: #cbd5e1;
+  --ink-mute: #94a3b8;
+  --line-subtle: #334155;
+  --line: #52627a;
+  --line-hi: #64748b;
+  --accent: #a3e635;
+  --accent-hi: #bef264;
+  --accent-dim: #4d7c0f;
+  --gold: #facc15;
+  --cyan: #22d3ee;
+  --crimson: #f43f5e;
+
+  /* Legacy names kept as aliases so old components cannot drift again. */
+  --arcade-bg: var(--bg);
+  --arcade-panel: var(--surface);
+  --arcade-slot: var(--surface-2);
+  --arcade-code: var(--code-bg);
+  --arcade-border: var(--line);
+  --arcade-border-hi: var(--line-hi);
+  --arcade-ink: var(--ink);
+  --arcade-muted: var(--ink-mute);
+  --arcade-lime: var(--accent);
+  --arcade-gold: var(--gold);
+  --arcade-crimson: var(--crimson);
+  --arcade-cyan: var(--cyan);
+  --arcade-violet: #a855f7;
+}
+
+/* Display type: one family, weight-driven hierarchy. */
+.display {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+}
+
+.kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.rule {
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+
+/* Motion: transform + opacity only, all motivated (hierarchy, feedback). */
+@keyframes riseIn {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.92); }
+  70% { transform: scale(1.015); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes floatY {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
+}
+@keyframes driftRight {
+  from { transform: translate3d(-1.5%, 0, 0) scale(1.04); }
+  to { transform: translate3d(1.5%, 0, 0) scale(1.07); }
+}
+@keyframes sheen {
+  from { transform: translate3d(-120%, 0, 0); }
+  to { transform: translate3d(220%, 0, 0); }
+}
+@keyframes barGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.anim-rise { animation: riseIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.anim-pop { animation: popIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.anim-fade { animation: fadeIn 0.4s ease both; animation-delay: calc(var(--i, 0) * 70ms); }
+.anim-float { animation: floatY 4.5s ease-in-out infinite; }
+
+/* Slow pan on the real gameplay screenshot: storytelling, not decoration. */
+.shot-drift { animation: driftRight 18s ease-in-out infinite alternate; }
+
+/* CTA sheen: feedback that the primary control is the primary control. */
+.arcade-btn { position: relative; overflow: hidden; }
+.arcade-btn-lime::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: translate3d(-120%, 0, 0);
+  pointer-events: none;
+}
+.arcade-btn-lime:hover::after { animation: sheen 0.7s ease-out; }
+
+/* Track card: hover lifts, active bar fills. */
+.card-lift {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background-color 0.18s ease;
+}
+.card-lift:hover { transform: translate3d(0, -3px, 0); }
+
+.bar-fill { transform-origin: left center; animation: barGrow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+
+/* Nav tab: accent underline grows from the center (state feedback). */
+.nav-tab {
+  position: relative;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+.nav-tab::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -3px;
+  height: 3px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-tab[aria-current='page']::after { transform: scaleX(1); }
+
+.page-enter { animation: riseIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Touch ergonomics: iOS zooms the page when a focused field is under 16px,
+   and controls under 44px are hard to hit. Applies to touch devices only so
+   the desktop layout keeps its compact rhythm. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  button:not(:disabled),
+  [role='button'],
+  a[href] {
+    min-height: 44px;
+  }
+}
+
+/* Small phones: same 16px floor and touch height even when a pointer media
+   query is unavailable (some emulators and hybrid devices report fine). */
+@media (max-width: 640px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  button:not(:disabled),
+  [role='button'],
+  a[href] {
+    min-height: 44px;
+  }
+}
+
+/* Narrow phones (320-379px): the header cannot hold brand + 4 tabs + actions
+   without side-scrolling, so the logo yields to the Home tab and tabs tighten to 36px. */
+@media (max-width: 379px) {
+  .nav-tab {
+    min-width: 2.25rem;
+  }
+}
+

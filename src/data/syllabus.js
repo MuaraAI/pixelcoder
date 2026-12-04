@@ -894,8 +894,8 @@ export const SYLLABUS_TRACKS = {
     "name": "JavaScript",
     "badgeCode": "JS",
     "tagline": "Event-driven web mastery with real live browser sandbox execution.",
-    "color": "#22D3EE",
-    "badgeClass": "bg-[#164E63]/70 text-[#67E8F9] border-[#22D3EE]",
+    "color": "#F97316",
+    "badgeClass": "bg-[#7C2D12]/70 text-[#FDBA74] border-[#F97316]",
     "stages": [
       {
         "stageNumber": 1,

@@ -115,8 +115,8 @@ export default function OverworldView({
                 {
                   text:
                     lang === 'en'
-                      ? 'Magnificent! You conquered all 15 stages up to the Obsidian Dragon Throne! Open World Map [ESC] to try another language or test your speed in 1v1 By1 Online Duel.'
-                      : 'Luar biasa! Kamu menaklukkan seluruh 15 Stage hingga Tahta Naga Obsidian! Buka Peta Dunia [ESC] untuk jalur bahasa lain atau tantang pemain di Duel By1 Online.',
+                      ? 'Magnificent! You conquered all 15 stages up to the Obsidian Dragon Throne! Open World Map [ESC] to try another language or test your speed in 1v1 Online Duel.'
+                      : 'Luar biasa! Kamu menaklukkan seluruh 15 Stage hingga Tahta Naga Obsidian! Buka Peta Dunia [ESC] untuk jalur bahasa lain atau tantang pemain di Duel 1v1 Online.',
                   codeSnippet: '',
                 },
               ],
@@ -265,7 +265,7 @@ export default function OverworldView({
 
   return (
     <section aria-label="2D Overworld Exploration" className="flex-1 flex flex-col gap-2.5 min-h-0">
-      <div className="relative flex-1 min-h-[260px] bg-[#090D16] border-[3px] border-[#334155] shadow-[4px_4px_0_#05080F] overflow-hidden flex items-center justify-center">
+      <div className="relative flex-1 min-h-[260px] bg-[#090D16] border-[3px] border-[#52627A] shadow-[4px_4px_0_#05080F] overflow-hidden flex items-center justify-center">
         <canvas
           ref={canvasRef}
           width={OVERWORLD_WIDTH}
@@ -275,7 +275,7 @@ export default function OverworldView({
         <div className="arcade-scanlines absolute inset-0" aria-hidden="true" />
 
         {onSelectTrack && (
-          <div className="absolute top-2 left-2 z-20 flex items-center gap-0.5 bg-[#0B0F19]/90 border-2 border-[#334155] p-0.5">
+          <div className="absolute top-2 left-2 z-20 flex items-center gap-0.5 bg-[#0B0F19]/90 border-2 border-[#52627A] p-0.5">
             {TRACK_CHIPS.map((tr) => {
               const active = trackId === tr.id;
               return (
@@ -284,7 +284,7 @@ export default function OverworldView({
                   type="button"
                   onClick={() => onSelectTrack(tr.id)}
                   aria-pressed={active}
-                  className="px-2 py-0.5 font-mono text-[10px] font-bold uppercase cursor-pointer"
+                  className="px-2.5 py-1 min-h-7 font-mono text-[10px] font-bold uppercase cursor-pointer"
                   style={active ? { backgroundColor: tr.color, color: '#0B0F19' } : { color: '#94A3B8' }}
                 >
                   {tr.label}
@@ -308,7 +308,7 @@ export default function OverworldView({
                 type="button"
                 aria-label="Walk Up"
                 {...bindVirtualKey('up')}
-                className="h-9 bg-[#141B2D]/85 border-2 border-[#334155] active:border-[#A3E635] flex items-center justify-center text-[#F8FAFC]"
+                className="h-9 bg-[#141B2D]/85 border-2 border-[#52627A] active:border-[#A3E635] flex items-center justify-center text-[#F8FAFC]"
               >
                 <ArrowUp className="w-4 h-4" />
               </button>
@@ -317,7 +317,7 @@ export default function OverworldView({
                 type="button"
                 aria-label="Walk Left"
                 {...bindVirtualKey('left')}
-                className="h-9 bg-[#141B2D]/85 border-2 border-[#334155] active:border-[#A3E635] flex items-center justify-center text-[#F8FAFC]"
+                className="h-9 bg-[#141B2D]/85 border-2 border-[#52627A] active:border-[#A3E635] flex items-center justify-center text-[#F8FAFC]"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -325,7 +325,7 @@ export default function OverworldView({
                 type="button"
                 aria-label="Walk Down"
                 {...bindVirtualKey('down')}
-                className="h-9 bg-[#141B2D]/85 border-2 border-[#334155] active:border-[#A3E635] flex items-center justify-center text-[#F8FAFC]"
+                className="h-9 bg-[#141B2D]/85 border-2 border-[#52627A] active:border-[#A3E635] flex items-center justify-center text-[#F8FAFC]"
               >
                 <ArrowDown className="w-4 h-4" />
               </button>
@@ -333,7 +333,7 @@ export default function OverworldView({
                 type="button"
                 aria-label="Walk Right"
                 {...bindVirtualKey('right')}
-                className="h-9 bg-[#141B2D]/85 border-2 border-[#334155] active:border-[#A3E635] flex items-center justify-center text-[#F8FAFC]"
+                className="h-9 bg-[#141B2D]/85 border-2 border-[#52627A] active:border-[#A3E635] flex items-center justify-center text-[#F8FAFC]"
               >
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -369,8 +369,8 @@ export default function OverworldView({
         )}
       </div>
 
-      {/* Slim Bottom Guide + Context / PvP By1 Trigger */}
-      <div className="bg-[#141B2D] border-[3px] border-[#334155] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      {/* Slim Bottom Guide + Context / PvP 1v1 Trigger */}
+      <div className="bg-[#141B2D] border-[3px] border-[#52627A] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="font-mono text-[11px] sm:text-xs text-[#94A3B8]">
           {t(lang, 'overworld.controls')}
         </div>
@@ -397,8 +397,8 @@ export default function OverworldView({
             <button
               type="button"
               onClick={onOpenPvp}
-              className="arcade-btn bg-[#F43F5E] text-white hover:bg-[#FB7185] font-pixel text-[8px] px-2.5 py-1.5 gap-1.5"
-              title="1v1 By1 Online Mode [B]"
+              className="arcade-btn bg-[#BE123C] text-white hover:bg-[#E11D48] font-pixel text-[8px] px-2.5 py-2 gap-1.5"
+              title="1v1 Online Mode [B]"
             >
               <Swords className="w-3.5 h-3.5 stroke-[2.25]" />
               <span>{t(lang, 'overworld.btnBy1')}</span>

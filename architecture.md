@@ -1,215 +1,195 @@
-# PixelCoder - System Architecture & Database Specification
+# PixelCoder — System Architecture
 
-**Version:** 1.0.0  
-**Backend & Database:** Supabase (PostgreSQL 15+, GoTrue Auth, Storage, Edge Functions)  
-**Frontend Client:** React.js (Vite, Single Page Application)  
-**Security Model:** Role-Based Access Control (RBAC) + PostgreSQL Row-Level Security (RLS)  
+**Version:** 2.0.0 (rewritten 2026-12-04)
+**Runtime:** Vite 8 + React 19 SPA, no server-side render
+**Data:** Supabase PostgreSQL (project `eqqelabmsvwmvwrpamjc`), PostgREST + Realtime
+**Auth:** custom RPC login, **no GoTrue session, no JWT, no Edge Functions**
 
----
-
-## 1. System Topology Overview
-
-```
-                      +---------------------------------------+
-                      |           Client Web Browser          |
-                      |  React 18 SPA + Neobrutalist View     |
-                      |  HTML5 2D Pixel Canvas Game Engine    |
-                      +-------------------+-------------------+
-                                          |
-                        HTTPS / WSS REST  |  Supabase JS SDK v2
-                                          v
-+-----------------------------------------------------------------------------------+
-|                            Supabase Cloud Infrastructure                          |
-|                                                                                   |
-|  +------------------------+  +------------------------+  +---------------------+  |
-|  |     Supabase Auth      |  |     PostgreSQL DB      |  |   Edge Functions    |  |
-|  |  (GoTrue JWT Session)  |  |  (Tables, Views, RLS)  |  |  (Deno Sandbox V8)  |  |
-|  +-----------+------------+  +-----------+------------+  +----------+----------+  |
-|              |                           |                          |             |
-|              +---------------------------+--------------------------+             |
-|                                          |                                        |
-|                          Row Level Security (RLS) Gates                           |
-|                      Strict Column Checks & JWT Claims                            |
-+-----------------------------------------------------------------------------------+
-```
+> **Kenapa dokumen ini ditulis ulang:** versi 1.0.0 menggambarkan stack yang tidak ada di repo maupun di database — React 18, GoTrue, Edge Functions (Deno), tabel `profiles`/`stages`/`user_progress`/`task_submissions`, view `global_leaderboard`, enum `user_role`/`language_track`/`task_status`. Semua itu **tidak pernah dibuat**. Skema nyata ada di [`docs/DB-SCHEMA.md`](./docs/DB-SCHEMA.md); kontrak API nyata ada di [`docs/API.md`](./docs/API.md).
 
 ---
 
-## 2. Supabase PostgreSQL Schema & DDL
+## 1. Topologi nyata
 
-### 2.1 Enums & Types
-```sql
--- Role types
-CREATE TYPE user_role AS ENUM ('user', 'moderator', 'admin');
-
--- Programming language tracks
-CREATE TYPE language_track AS ENUM ('python', 'cpp', 'javascript');
-
--- Task submission outcome
-CREATE TYPE task_status AS ENUM ('passed', 'failed', 'flagged_suspicious');
+```text
+                        Browser (React 19 SPA)
+        ┌──────────────────────────────────────────────────┐
+        │  App.jsx (state + routing)                       │
+        │  ├─ components/*  (18 komponen)                  │
+        │  ├─ data/*        (katalog stage + syllabus)     │
+        │  └─ lib/*         (supabase, evaluator, i18n, …) │
+        └───────────────┬──────────────────────────────────┘
+                        │  anon key publik (ikut ter-bundle)
+            ┌───────────┴────────────┐
+            ▼                        ▼
+    PostgREST /rest/v1        Realtime /realtime/v1
+    4 tabel + 5 RPC           subscribe pixelcoder_pvp_matches
+            │
+            ▼
+    PostgreSQL (Supabase, ap-southeast-1)
+    RLS aktif, policy USING (true)
 ```
 
-### 2.2 Table Definitions
+Tidak ada lapisan server milik aplikasi. Tidak ada `functions/`, tidak ada `api/`, tidak ada Edge Function. Browser berbicara langsung ke Supabase.
 
-#### `profiles` Table
-Stores extended user profile, XP tally, and assigned role.
-```sql
-CREATE TABLE public.profiles (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    username VARCHAR(32) UNIQUE NOT NULL,
-    avatar_url TEXT DEFAULT '/assets/platformer/Character/Animations/Idle/idle1.png',
-    role user_role DEFAULT 'user' NOT NULL,
-    total_xp INTEGER DEFAULT 0 NOT NULL CHECK (total_xp >= 0),
-    current_streak INTEGER DEFAULT 1 NOT NULL,
-    last_played_at TIMESTAMPTZ DEFAULT NOW(),
-    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
-);
-```
-
-#### `stages` Table
-Master curriculum catalog for Python, C++, and JavaScript.
-```sql
-CREATE TABLE public.stages (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    track language_track NOT NULL,
-    stage_number INTEGER NOT NULL,
-    title VARCHAR(120) NOT NULL,
-    description TEXT NOT NULL,
-    theory_content TEXT NOT NULL,          -- Markdown syllabus notes (w3schools style)
-    starter_code TEXT NOT NULL,
-    task_prompt TEXT NOT NULL,
-    test_cases JSONB NOT NULL,             -- Array of inputs, expected outputs, hints
-    xp_reward INTEGER DEFAULT 100 NOT NULL,
-    is_active BOOLEAN DEFAULT TRUE NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-    CONSTRAINT unique_track_stage UNIQUE (track, stage_number)
-);
-```
-
-#### `user_progress` Table
-Tracks individual stage unlock state, completion timestamp, and attempts.
-```sql
-CREATE TABLE public.user_progress (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
-    stage_id UUID REFERENCES public.stages(id) ON DELETE CASCADE NOT NULL,
-    is_cleared BOOLEAN DEFAULT FALSE NOT NULL,
-    score INTEGER DEFAULT 0 NOT NULL,
-    attempts_count INTEGER DEFAULT 1 NOT NULL,
-    cleared_at TIMESTAMPTZ,
-    last_attempt_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-    CONSTRAINT unique_user_stage UNIQUE (user_id, stage_id)
-);
-```
-
-#### `task_submissions` Table
-Immutable audit log of all code submissions for verification and anti-cheat inspection.
-```sql
-CREATE TABLE public.task_submissions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
-    stage_id UUID REFERENCES public.stages(id) ON DELETE CASCADE NOT NULL,
-    submitted_code TEXT NOT NULL,
-    status task_status NOT NULL,
-    execution_time_ms INTEGER NOT NULL,
-    ip_address INET,
-    client_entropy JSONB,                  -- Keystroke count, time elapsed on page
-    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
-);
-```
-
-#### `leaderboard_cache` View
-High-performance ranking view indexed by `total_xp`.
-```sql
-CREATE OR REPLACE VIEW public.global_leaderboard AS
-SELECT 
-    p.id AS user_id,
-    p.username,
-    p.avatar_url,
-    p.total_xp,
-    p.current_streak,
-    COUNT(up.id) FILTER (WHERE up.is_cleared = TRUE) AS stages_cleared,
-    DENSE_RANK() OVER (ORDER BY p.total_xp DESC, p.created_at ASC) AS rank
-FROM public.profiles p
-LEFT JOIN public.user_progress up ON p.id = up.user_id
-GROUP BY p.id, p.username, p.avatar_url, p.total_xp, p.current_streak;
-```
+| Lapisan | Teknologi | Catatan |
+| :--- | :--- | :--- |
+| Build | Vite 8, `@vitejs/plugin-react` | `npm run build` → `dist/` |
+| UI | React 19.3, Tailwind CSS 4 (`@tailwindcss/vite`) | CSS-first, tanpa `tailwind.config.js` |
+| Ikon/animasi | `lucide-react`, `canvas-confetti` | |
+| Data client | `@supabase/supabase-js` 2.119 | `persistSession: false` |
+| Lint | `oxlint` | `npm run lint` |
+| Verifikasi pipeline | `scripts/verify-arcade-pipeline.mjs` | dijalankan juga di Dockerfile |
+| Deploy | Vercel (`vercel.json`) atau Docker + nginx | lihat §6 |
 
 ---
 
-## 3. Row Level Security (RLS) Policies
+## 2. Struktur direktori
 
-All tables have RLS explicitly enabled:
-```sql
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.stages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.user_progress ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.task_submissions ENABLE ROW LEVEL SECURITY;
+```text
+pixelcoder/
+├── index.html                 # font, favicon, <div id="root">
+├── vite.config.js             # manualChunks: vendor-react/supabase/ui
+├── vercel.json                # SPA rewrite, kecuali /assets/*
+├── Dockerfile / nginx.conf    # alternatif deploy
+├── src/
+│   ├── main.jsx
+│   ├── App.jsx                # ±43 KB: state global, routing, alur game
+│   ├── index.css              # tema, variabel, animasi
+│   ├── components/            # 18 komponen JSX
+│   ├── data/                  # gameCatalog, syllabus, syllabusTranslations
+│   └── lib/                   # supabase, codeEvaluator, economy, i18n,
+│                              # overworldEngine, combatAnimator, router, …
+├── public/assets/             # 392 file: PNG sprite, TMX/TSX, Aseprite, audio
+├── docs/                      # spesifikasi + referensi hasil audit
+└── supabase/migrations/       # 4 file, TIDAK mereproduksi schema live
 ```
 
-### 3.1 RLS Rules
-```sql
--- 1. Profiles: Public read, User can only update their own username/avatar
-CREATE POLICY "Public profiles are viewable by everyone" 
-ON public.profiles FOR SELECT USING (true);
+`src/App.jsx` memegang sebagian besar state. Tidak ada state library (Redux/Zustand/Context provider terpusat); props dan callback diteruskan dari `App.jsx`.
 
-CREATE POLICY "Users can update own profile" 
-ON public.profiles FOR UPDATE USING (auth.uid() = id)
-WITH CHECK (
-    auth.uid() = id AND 
-    role = (SELECT role FROM public.profiles WHERE id = auth.uid()) -- Prevents self-escalating role
-);
+---
 
--- 2. Stages: Public read for active stages, Admin full control
-CREATE POLICY "Anyone can view active stages" 
-ON public.stages FOR SELECT USING (is_active = TRUE);
+## 3. Skema data (ringkas)
 
-CREATE POLICY "Admins can manage stages" 
-ON public.stages FOR ALL USING (
-    EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin')
-);
+Empat tabel, semuanya berawalan `pixelcoder_`:
 
--- 3. User Progress: Users see and update their own progress
-CREATE POLICY "Users view own progress" 
-ON public.user_progress FOR SELECT USING (auth.uid() = user_id);
+| Tabel | Fungsi | Baris saat snapshot |
+| :--- | :--- | ---: |
+| `pixelcoder_profiles` | Profil + kredensial + skor | 2 |
+| `pixelcoder_pvp_matches` | Satu baris per duel 1v1 | 0 |
+| `pixelcoder_stage_clears` | Log klaim clear dari client | 0 |
+| `pixelcoder_telemetry` | Event tempur untuk admin | 0 |
 
-CREATE POLICY "Users insert/update own progress" 
-ON public.user_progress FOR INSERT WITH CHECK (auth.uid() = user_id);
+Kolom, constraint, index, RLS, dan grant lengkap: [`docs/DB-SCHEMA.md`](./docs/DB-SCHEMA.md).
 
-CREATE POLICY "Users update own progress" 
-ON public.user_progress FOR UPDATE USING (auth.uid() = user_id);
+Poin arsitektural yang penting:
 
--- 4. Submissions: Users insert their submissions, Admins read all
-CREATE POLICY "Users insert own submissions" 
-ON public.task_submissions FOR INSERT WITH CHECK (auth.uid() = user_id);
+- `pixelcoder_profiles.username` dan `email` **UNIQUE**; `id` UUID adalah identitas sesi.
+- `password_hash` bcrypt, **tidak** di-grant `SELECT` ke client.
+- `email`, `role`, dan seluruh kolom skor **bisa dibaca** anon.
+- Kolom skor (`total_xp`, `pvp_score`, `gold`, …) **bisa di-`UPDATE`** anon lewat PostgREST.
+- `stage_clears.profile_id` dan `pvp_matches.playerN_id` selalu `NULL`; relasi ke profil hanya lewat string username.
+- Tidak ada trigger, tidak ada foreign key dari username.
 
-CREATE POLICY "Users view own submissions" 
-ON public.task_submissions FOR SELECT USING (auth.uid() = user_id);
+---
 
-CREATE POLICY "Admins view all submissions" 
-ON public.task_submissions FOR SELECT USING (
-    EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin')
-);
+## 4. Alur auth & sesi
+
+```text
+Register
+  AuthGate → pixelcoder_register_account(p_username, p_email, p_password, …)
+           → INSERT profil (bcrypt) → kembalikan JSON profil
+           → simpan ke localStorage["pixelcoder_auth_session_v5"]
+
+Login
+  AuthGate → pixelcoder_login_account(p_identifier, p_password)
+           → cocokkan lower(username) ATAU lower(email)
+           → bandingkan bcrypt → kembalikan JSON profil
+           → simpan ke localStorage
+
+Setiap request berikutnya
+  tidak ada token; RPC menerima username / p_user_id dari body
+```
+
+Konsekuensi:
+
+1. **Tidak ada otorisasi server.** Server tidak tahu siapa pemanggil. `auth.users` berisi 0 baris.
+2. **Role admin hanya dicek di client** (`state.role === 'admin'`), sehingga bisa dipalsukan dengan mengedit `localStorage`.
+3. **Logout = hapus localStorage.** Tidak ada revoke token karena tidak ada token.
+4. Ganti username lewat `pixelcoder_update_credentials` tidak memperbarui `pixelcoder_stage_clears.username`.
+
+Rencana migrasi ke Supabase Auth dibahas di [`docs/AUDIT-STATUS.md`](./docs/AUDIT-STATUS.md) §7 fase 4. Itu belum dikerjakan.
+
+---
+
+## 5. Alur data utama
+
+### 5.1 Stage clear
+
+```text
+CodePlayground / BattleScene
+  → codeEvaluator (new Function di realm halaman)
+  → hasil benar
+  → updateState lokal + signature FNV-1a
+  → syncVerifiedStageClear():
+        INSERT pixelcoder_stage_clears
+        PATCH pixelcoder_profiles?username=eq.<username>   ← total_xp absolut
+        (error PATCH tidak dicek)
+```
+
+### 5.2 PvP
+
+```text
+PvpArenaView
+  → INSERT pixelcoder_pvp_matches (room_code dari Math.random)
+  → lawan PATCH baris yang sama (player2_*, status=active)
+  → subscribe Realtime ke baris itu
+  → setiap serangan: pixelcoder_resolve_pvp_strike(...)
+        → damage, HP, bila HP habis: ELO +32 / −20, XP +120, status=completed
+```
+
+Tidak ada pengecekan giliran dan `p_is_crit` berasal dari client.
+
+### 5.3 Leaderboard & admin
+
+```text
+LeaderboardView  → SELECT pixelcoder_profiles ORDER BY total_xp DESC / pvp_score DESC
+AdminPanel       → SELECT seluruh profil + telemetry
+                   gate hanya state.role === 'admin'
 ```
 
 ---
 
-## 4. Auth & Role Lifecycle Flow
+## 6. Build & deploy
 
-```
-1. REGISTRATION / LOGIN:
-   User signs up via Supabase GoTrue (Email + Password or GitHub OAuth)
-   --> Postgres Trigger `on_auth_user_created` creates default record in `public.profiles`
-   --> Default assigned role: 'user'
+| Jalur | Konfigurasi | Catatan |
+| :--- | :--- | :--- |
+| Vercel | `vercel.json`: `framework: vite`, output `dist`, rewrite SPA kecuali `/assets/*` | URL produksi belum terverifikasi |
+| Docker | multi-stage `node:22-alpine` → `nginx:alpine-slim` | `npm run lint && node scripts/verify-arcade-pipeline.mjs && npm run build` |
+| nginx | CSP, `X-Frame-Options`, `X-Content-Type-Options`, cache immutable untuk asset, `/healthz` | CSP mengizinkan `'unsafe-eval'` karena evaluator memakai `new Function` |
 
-2. JWT TOKEN CLAIMS:
-   Access token issued with user UID and role metadata
-   Token refreshed automatically via Supabase client background worker
+Environment variable yang dibaca: hanya `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (lihat `.env.example`). Bila tidak diset, `src/lib/supabase.js` jatuh ke URL + anon key live yang di-hardcode di baris 4–5. Artinya build tanpa env tetap menulis ke database produksi bersama.
 
-3. ROLE ELEVATION / ADMIN ACCESS:
-   Admin designation is guarded by Database-only SQL seed or Super-admin manual update.
-   Client-side checks inspect `profile.role === 'admin'`.
-   Backend Postgres RLS rejects any mutation to `stages` or viewing `anti_cheat_logs`
-   unless the user's UID maps to `role = 'admin'` in `profiles`.
-```
+---
+
+## 7. Batasan arsitektur yang diketahui
+
+| # | Batasan | Dampak |
+| :--- | :--- | :--- |
+| 1 | Tidak ada server / Edge Function | Semua aturan yang butuh rahasia tidak bisa ditegakkan |
+| 2 | Identitas dari body request | Skor & progres dapat dipalsukan |
+| 3 | `App.jsx` monolitik (±43 KB) | Sulit diuji; perubahan berisiko regresi |
+| 4 | Tidak ada state library | Prop drilling dalam; susah memisah logika game dari UI |
+| 5 | Evaluator `new Function` di realm halaman | Bukan sandbox; akses global scope |
+| 6 | Migrasi repo ≠ schema live | `supabase db reset` tidak menghasilkan produksi |
+| 7 | Project database dipakai bersama 34 tabel lain | Tidak boleh drop/reset |
+
+---
+
+## 8. Dokumen terkait
+
+- [`docs/API.md`](./docs/API.md) — 5 RPC + operasi PostgREST
+- [`docs/DB-SCHEMA.md`](./docs/DB-SCHEMA.md) — skema, grant, RLS
+- [`docs/AUDIT-STATUS.md`](./docs/AUDIT-STATUS.md) — temuan terbukti + urutan perbaikan
+- [`security_api.md`](./security_api.md) — model keamanan aktual
+- [`docs/INDEX.md`](./docs/INDEX.md) — indeks seluruh dokumen

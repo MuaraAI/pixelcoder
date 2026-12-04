@@ -39,13 +39,13 @@ const TRACK_META = [
 
 function StatCard({ icon: Icon, label, value, hint, color }) {
   return (
-    <div className="bg-[#141B2D] border-2 border-[#1E293B] p-4 flex flex-col gap-1">
-      <div className="flex items-center gap-1.5 text-[11px] font-mono" style={{ color }}>
-        <Icon className="w-3.5 h-3.5" />
-        <span className="uppercase tracking-wide">{label}</span>
+    <div className="bg-[#0F1524] border-2 border-[#243044] p-4 flex flex-col gap-2 transition-colors hover:border-[#3b4a63]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="kicker" style={{ color }}>{label}</span>
+        <Icon className="w-4 h-4 opacity-60" style={{ color }} />
       </div>
-      <div className="text-xl font-bold font-mono text-[#F8FAFC] tabular-nums">{value}</div>
-      {hint && <div className="text-[10px] text-[#94A3B8] font-sans">{hint}</div>}
+      <div className="display text-2xl text-[#F8FAFC] tabular-nums leading-none">{value}</div>
+      {hint && <div className="text-[11px] text-[#94A3B8] font-sans leading-tight">{hint}</div>}
     </div>
   );
 }
@@ -60,6 +60,8 @@ export default function PlayerDashboardView({
   onOpenLeaderboard,
   onLogout,
   onProfileUpdated,
+  isGuest = false,
+  onOpenAuth,
 }) {
   const isEn = lang === 'en';
   const xp = state?.xp || 0;
@@ -178,25 +180,25 @@ export default function PlayerDashboardView({
   return (
     <section
       aria-label={isEn ? 'Player profile' : 'Profil pemain'}
-      className="w-full max-w-5xl mx-auto flex flex-col gap-4 pb-16 animate-fade-in text-[#F8FAFC]"
+      className="w-full max-w-5xl mx-auto flex flex-col gap-4 pb-16 page-enter text-[#F8FAFC]"
     >
       {/* IDENTITY */}
-      <div className="bg-[#141B2D] border-2 border-[#1E293B] p-4 sm:p-5 shadow-[0_4px_0_0_#0F172A] flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#0F1524] border-2 border-[#243044] p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-16 bg-[#0B0F19] border-2 border-[#A3E635] flex items-center justify-center shrink-0">
+          <div className="w-20 h-20 bg-gradient-to-b from-[#1a2438] to-[#0B0F19] border-2 border-[#a3e635]/40 flex items-center justify-center shrink-0">
             <img
               src={heroStats.hero.frames?.idle?.[0]}
               alt={heroStats.hero.name}
               width="48"
               height="48"
-              className="w-12 h-12 object-contain pixelated"
+              className="w-14 h-14 object-contain pixelated"
             />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-bold font-mono truncate">{username}</h1>
+              <h1 className="display text-2xl sm:text-3xl truncate">{username}</h1>
               <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#14532D] text-[#86EFAC] border border-[#22C55E] uppercase">
-                {isEn ? 'Online' : 'Online'}
+                {isGuest ? (isEn ? 'Guest' : 'Tamu') : 'Online'}
               </span>
               {state?.role === 'admin' && (
                 <span className="text-[9px] font-mono px-1.5 py-0.5 bg-[#7F1D1D] text-[#FCA5A5] border border-[#991B1B] uppercase">
@@ -227,29 +229,48 @@ export default function PlayerDashboardView({
             <Swords className="w-3.5 h-3.5" />
             {isEn ? 'Arena' : 'Arena'}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              resetEditForm();
-              setIsEditing((v) => !v);
-            }}
-            aria-expanded={isEditing}
-            className="px-3 py-2 bg-[#1E293B] hover:bg-[#334155] text-[#F8FAFC] font-mono font-bold text-[11px] uppercase border-2 border-[#334155] cursor-pointer flex items-center gap-1.5"
-          >
-            {isEditing ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
-            {isEditing ? (isEn ? 'Cancel' : 'Batal') : isEn ? 'Edit profile' : 'Edit profil'}
-          </button>
+          {!isGuest && (
+            <button
+              type="button"
+              onClick={() => {
+                resetEditForm();
+                setIsEditing((v) => !v);
+              }}
+              aria-expanded={isEditing}
+              className="px-3 py-2 bg-[#1E293B] hover:bg-[#334155] text-[#F8FAFC] font-mono font-bold text-[11px] uppercase border-2 border-[#52627A] cursor-pointer flex items-center gap-1.5"
+            >
+              {isEditing ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+              {isEditing ? (isEn ? 'Cancel' : 'Batal') : isEn ? 'Edit profile' : 'Edit profil'}
+            </button>
+          )}
           <button
             type="button"
             onClick={onLogout}
-            className="p-2 bg-[#1E293B] hover:bg-[#334155] text-[#EF4444] border-2 border-[#334155] cursor-pointer"
-            title={isEn ? 'Log out' : 'Keluar'}
+            className="w-11 h-11 flex items-center justify-center bg-[#1E293B] hover:bg-[#334155] text-[#EF4444] border-2 border-[#52627A] cursor-pointer"
+            title={isGuest ? (isEn ? 'Leave guest mode' : 'Keluar mode tamu') : isEn ? 'Log out' : 'Keluar'}
             aria-label={isEn ? 'Log out' : 'Keluar'}
           >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
       </div>
+
+      {isGuest && (
+        <div className="bg-[#141B2D] border-2 border-[#A3E635] p-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="font-mono text-[11px] text-[#94A3B8]">
+            {isEn
+              ? 'Guest mode. Progress is not saved and arena is locked.'
+              : 'Mode tamu. Progres tidak tersimpan dan arena terkunci.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => onOpenAuth && onOpenAuth('register')}
+            className="px-3 py-1.5 bg-[#A3E635] text-[#0B0F19] font-mono font-bold text-[11px] uppercase border-2 border-[#1E293B] cursor-pointer"
+          >
+            {isEn ? 'Create account' : 'Buat akun'}
+          </button>
+        </div>
+      )}
 
       {purchaseMsg && (
         <div className="p-3 bg-[#0B0F19] border-2 border-[#A3E635] text-[#A3E635] text-xs font-mono text-center">
@@ -281,7 +302,7 @@ export default function PlayerDashboardView({
                 onChange={(e) => setNewUsername(e.target.value)}
                 autoComplete="username"
                 maxLength={20}
-                className="bg-[#0B0F19] border-2 border-[#334155] px-2 py-1.5 font-mono text-xs focus:border-[#22D3EE] outline-none"
+                className="bg-[#0B0F19] border-2 border-[#52627A] px-2 py-1.5 font-mono text-xs focus:border-[#22D3EE] outline-none"
               />
             </label>
 
@@ -295,7 +316,7 @@ export default function PlayerDashboardView({
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 autoComplete="current-password"
                 required
-                className="bg-[#0B0F19] border-2 border-[#334155] px-2 py-1.5 font-mono text-xs focus:border-[#22D3EE] outline-none"
+                className="bg-[#0B0F19] border-2 border-[#52627A] px-2 py-1.5 font-mono text-xs focus:border-[#22D3EE] outline-none"
               />
             </label>
 
@@ -309,7 +330,7 @@ export default function PlayerDashboardView({
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
                 minLength={4}
-                className="bg-[#0B0F19] border-2 border-[#334155] px-2 py-1.5 font-mono text-xs focus:border-[#22D3EE] outline-none"
+                className="bg-[#0B0F19] border-2 border-[#52627A] px-2 py-1.5 font-mono text-xs focus:border-[#22D3EE] outline-none"
               />
             </label>
 
@@ -322,7 +343,7 @@ export default function PlayerDashboardView({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"
-                className="bg-[#0B0F19] border-2 border-[#334155] px-2 py-1.5 font-mono text-xs focus:border-[#22D3EE] outline-none"
+                className="bg-[#0B0F19] border-2 border-[#52627A] px-2 py-1.5 font-mono text-xs focus:border-[#22D3EE] outline-none"
               />
             </label>
           </div>
@@ -337,7 +358,7 @@ export default function PlayerDashboardView({
           )}
 
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="font-mono text-[10px] text-[#64748B]">
+            <span className="font-mono text-[10px] text-[#94A3B8]">
               {isEn
                 ? 'Changing your name also updates your arena match history.'
                 : 'Ganti nama otomatis memperbarui riwayat match arena.'}
@@ -390,7 +411,7 @@ export default function PlayerDashboardView({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="bg-[#141B2D] border-2 border-[#1E293B] p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 border-b border-[#1E293B] pb-2">
-            <h2 className="font-mono font-bold text-xs uppercase flex items-center gap-2">
+            <h2 className="font-sans font-bold text-[13px] tracking-tight flex items-center gap-2">
               <Shield className="w-4 h-4 text-[#A3E635]" />
               {isEn ? 'Combat loadout' : 'Perlengkapan tempur'}
             </h2>
@@ -401,17 +422,17 @@ export default function PlayerDashboardView({
 
           <div className="grid grid-cols-2 gap-2">
             {[
-              { label: isEn ? 'MAX HP' : 'NYAWA MAKS', value: heroStats.maxHp, hint: isEn ? 'Base 95 + class + armor' : 'Dasar 95 + kelas + zirah', color: '#EF4444' },
+              { label: isEn ? 'MAX HP' : 'NYAWA MAKS', value: heroStats.maxHp, hint: heroStats.hero.name, color: '#EF4444' },
               { label: isEn ? 'ATTACK' : 'SERANGAN', value: heroStats.atk, hint: heroStats.weapon.name, color: '#F59E0B' },
               { label: isEn ? 'DEFENSE' : 'PERTAHANAN', value: heroStats.def, hint: heroStats.armor.name, color: '#38BDF8' },
-              { label: isEn ? 'CRIT' : 'KRITIS', value: `${Math.round(heroStats.critChance * 100)}%`, hint: isEn ? 'Speed strike rate' : 'Peluang serangan kritis', color: '#A855F7' },
+              { label: isEn ? 'CRIT' : 'KRITIS', value: `${Math.round(heroStats.critChance * 100)}%`, color: '#A855F7' },
             ].map((item) => (
               <div key={item.label} className="bg-[#0B0F19] border border-[#1E293B] p-2.5">
                 <div className="font-mono text-[9px] uppercase" style={{ color: item.color }}>
                   {item.label}
                 </div>
                 <div className="font-mono text-base font-bold">{item.value}</div>
-                <div className="font-sans text-[9px] text-[#64748B] truncate">{item.hint}</div>
+                <div className="font-sans text-[9px] text-[#94A3B8] truncate">{item.hint}</div>
               </div>
             ))}
           </div>
@@ -419,7 +440,7 @@ export default function PlayerDashboardView({
           <button
             type="button"
             onClick={onOpenLeaderboard}
-            className="mt-auto px-3 py-2 bg-[#0B0F19] hover:bg-[#1E293B] border-2 border-[#334155] font-mono font-bold text-[11px] uppercase flex items-center justify-center gap-1.5 cursor-pointer"
+            className="mt-auto px-3 py-2 bg-[#0B0F19] hover:bg-[#1E293B] border-2 border-[#52627A] font-mono font-bold text-[11px] uppercase flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Trophy className="w-3.5 h-3.5 text-[#FACC15]" />
             {isEn ? 'View leaderboard' : 'Lihat peringkat'}
@@ -428,7 +449,7 @@ export default function PlayerDashboardView({
         </div>
 
         <div className="bg-[#141B2D] border-2 border-[#1E293B] p-4 flex flex-col gap-3">
-          <h2 className="font-mono font-bold text-xs uppercase flex items-center gap-2 border-b border-[#1E293B] pb-2">
+          <h2 className="font-sans font-bold text-[13px] tracking-tight flex items-center gap-2 border-b border-[#1E293B] pb-2">
             <CheckCircle2 className="w-4 h-4 text-[#38BDF8]" />
             {isEn ? 'Track progress' : 'Progres jalur'}
           </h2>
@@ -446,9 +467,9 @@ export default function PlayerDashboardView({
                     {done}/{track.total}
                   </span>
                 </div>
-                <div className="h-2 bg-[#0B0F19] border border-[#334155]">
+                <div className="h-1.5 bg-[#0B0F19] overflow-hidden">
                   <div
-                    className="h-full transition-[width] duration-500"
+                    className="h-full bar-fill"
                     style={{ width: `${pct}%`, backgroundColor: track.color }}
                   />
                 </div>
@@ -461,7 +482,7 @@ export default function PlayerDashboardView({
       {/* ROSTER */}
       <div className="bg-[#141B2D] border-2 border-[#1E293B] p-4 flex flex-col gap-3">
         <div className="border-b border-[#1E293B] pb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-mono font-bold text-xs uppercase flex items-center gap-2">
+          <h2 className="font-sans font-bold text-[13px] tracking-tight flex items-center gap-2">
             <User className="w-4 h-4 text-[#FACC15]" />
             {isEn ? 'Hero roster' : 'Koleksi hero'}
           </h2>
@@ -477,7 +498,7 @@ export default function PlayerDashboardView({
               (hero.unlockType === 'xp' && xp >= (hero.unlockXp || 0));
 
             return (
-              <div key={hero.id} className="bg-[#0B0F19] border-2 border-[#334155] p-3 flex flex-col gap-2">
+              <div key={hero.id} className="card-lift bg-[#0B0F19] border-2 border-[#243044] hover:border-[#3b4a63] p-3 flex flex-col gap-2">
                 <div className="flex items-center gap-2.5">
                   <img
                     src={hero.frames?.idle?.[0]}
@@ -486,7 +507,7 @@ export default function PlayerDashboardView({
                     decoding="async"
                     width="40"
                     height="40"
-                    className="w-10 h-10 object-contain pixelated bg-[#141B2D] border border-[#334155]"
+                    className="w-10 h-10 object-contain pixelated bg-[#141B2D] border border-[#52627A]"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="font-mono text-[11px] font-bold truncate">{hero.name}</div>
@@ -529,7 +550,7 @@ export default function PlayerDashboardView({
                       {hero.unlockCost || 250} G
                     </button>
                   ) : (
-                    <div className="w-full py-1.5 bg-[#1E293B]/60 text-[#64748B] font-mono text-[10px] text-center border border-[#334155] flex items-center justify-center gap-1">
+                    <div className="w-full py-1.5 bg-[#1E293B]/60 text-[#94A3B8] font-mono text-[10px] text-center border border-[#52627A] flex items-center justify-center gap-1">
                       <Lock className="w-3 h-3" />
                       {hero.unlockXp || 400} XP
                     </div>

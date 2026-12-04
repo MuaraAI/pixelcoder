@@ -125,7 +125,7 @@ export default function NpcDialog({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="font-pixel text-[8px] px-2 py-1 bg-[#090D16] border border-[#334155] text-[#94A3B8]">
+          <span className="font-pixel text-[8px] px-2 py-1 bg-[#090D16] border border-[#52627A] text-[#94A3B8]">
             {pageIndex + 1}/{Math.max(1, pages.length)}
           </span>
           <MessageSquare className="w-4 h-4 text-[#22D3EE]" />
@@ -135,14 +135,14 @@ export default function NpcDialog({
       {/* NPC Dialogue Text + Optional Syntax Snippet */}
       <div className={`grid gap-3 ${currentPage.codeSnippet ? 'grid-cols-1 md:grid-cols-12' : 'grid-cols-1'}`}>
         <div className={currentPage.codeSnippet ? 'md:col-span-6' : ''}>
-          <p className="font-display text-xs sm:text-sm text-[#F8FAFC] leading-relaxed bg-[#090D16] border-2 border-[#334155] p-3 min-h-[82px] whitespace-pre-line">
+          <p className="font-display text-xs sm:text-sm text-[#F8FAFC] leading-relaxed bg-[#090D16] border-2 border-[#52627A] p-3 min-h-[82px] whitespace-pre-line">
             {fullText.slice(0, visibleChars)}
             {isTyping && <span className="inline-block w-2 h-3.5 bg-[#22D3EE] ml-1 align-middle animate-pulse" />}
           </p>
         </div>
 
         {currentPage.codeSnippet && (
-          <div className="md:col-span-6 bg-[#090D16] border-2 border-[#334155] p-2.5 overflow-x-auto arcade-scroll">
+          <div className="md:col-span-6 bg-[#090D16] border-2 border-[#52627A] p-2.5 overflow-x-auto arcade-scroll">
             <div className="font-pixel text-[8px] text-[#94A3B8] mb-1">
               {t(lang, 'overworld.codeExample')}
             </div>
@@ -155,7 +155,7 @@ export default function NpcDialog({
       </div>
 
       {/* Footer Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t-2 border-[#334155]">
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t-2 border-[#52627A]">
         <span className="font-mono text-[11px] text-[#94A3B8]">
           {isTyping ? t(lang, 'overworld.skipHint') : t(lang, 'overworld.advanceHint')}
         </span>

@@ -90,8 +90,9 @@ export default function CodePlayground({
 
   useEffect(() => {
     const onKey = (e) => {
-      const inEditor = document.activeElement === textareaRef.current;
-      if ((e.altKey && e.key.toLowerCase() === 'h') || (!inEditor && e.key.toLowerCase() === 'h')) {
+      // Alt+H only: a plain "h" used to buy a hint while the player was typing
+      // anywhere else on the page, which silently spent gold.
+      if (e.altKey && e.key.toLowerCase() === 'h') {
         e.preventDefault();
         requestHintRef.current();
       }
@@ -174,6 +175,14 @@ export default function CodePlayground({
 
   const handleReset = () => {
     const starter = stage.starterCode || '';
+    if (code !== starter) {
+      const ok = window.confirm(
+        lang === 'en'
+          ? 'Reset the editor to the starter code? Your current draft will be lost.'
+          : 'Kembalikan editor ke kode awal? Draft yang sekarang akan hilang.'
+      );
+      if (!ok) return;
+    }
     setCode(starter);
     onSaveDraft?.(stageKey, starter);
     textareaRef.current?.focus();
@@ -195,15 +204,15 @@ export default function CodePlayground({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
       <section
-        aria-label="Mission Briefing and Hints"
+        aria-label={lang === 'en' ? 'Mission briefing and hints' : 'Brief misi dan bantuan'}
         className="lg:col-span-5 arcade-panel p-3.5 flex flex-col gap-2.5 overflow-y-auto arcade-scroll min-h-0"
       >
-        <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#334155]">
+        <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#52627A]">
           {!hideMenuBack ? (
             <button
               type="button"
               onClick={onBackToCommand}
-              className="px-2 py-1 bg-[#090D16] hover:bg-[#1E293B] border border-[#334155] hover:border-[#22D3EE] text-[#94A3B8] hover:text-[#F8FAFC] font-mono text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              className="px-2 py-1 bg-[#090D16] hover:bg-[#1E293B] border border-[#52627A] hover:border-[#22D3EE] text-[#94A3B8] hover:text-[#F8FAFC] font-mono text-[11px] font-bold flex items-center gap-1 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{t(lang, 'battle.backToMenu')}</span>
@@ -221,13 +230,17 @@ export default function CodePlayground({
           {stage.question}
         </p>
 
-        <div className="bg-[#090D16] border border-[#334155] px-2.5 py-1.5 font-mono text-[11px] flex items-start gap-2">
+        <div className="bg-[#090D16] border border-[#52627A] px-2.5 py-1.5 font-mono text-[11px] flex items-start gap-2">
           <span className="text-[#94A3B8] shrink-0">{t(lang, 'battle.expectedOutput')}</span>
           <code className="text-[#A3E635] whitespace-pre-wrap break-all">{stage.expectedOutput}</code>
         </div>
 
         {hasError && (
-          <div className="bg-[#090D16] border-2 border-[#F43F5E] p-2.5 flex items-start gap-2">
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="bg-[#090D16] border-2 border-[#F43F5E] p-2.5 flex items-start gap-2"
+          >
             <AlertTriangle className="w-4 h-4 text-[#F43F5E] shrink-0 mt-0.5" />
             <div className="font-mono text-[11px] text-[#F8FAFC] leading-snug">
               <span className="font-bold text-[#F43F5E] block">{t(lang, 'battle.strikeFailed')}</span>
@@ -240,10 +253,12 @@ export default function CodePlayground({
           <button
             type="button"
             onClick={requestHint}
+            title={lang === 'en' ? 'Open hint (Alt+H)' : 'Buka petunjuk (Alt+H)'}
+            aria-keyshortcuts="Alt+H"
             className={`px-2.5 py-1 border-2 font-mono text-[11px] font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
               sidePanel === 'hint'
                 ? 'bg-[#FACC15] text-[#0B0F19] border-[#05080F]'
-                : 'bg-[#090D16] text-[#FACC15] border-[#334155] hover:border-[#FACC15]'
+                : 'bg-[#090D16] text-[#FACC15] border-[#52627A] hover:border-[#FACC15]'
             }`}
           >
             <Lightbulb className="w-3.5 h-3.5" />
@@ -257,7 +272,7 @@ export default function CodePlayground({
           <span
             className={`px-2 py-1 border-2 font-mono text-[11px] font-bold ${
               gold >= hintPrice || hintUnlocked
-                ? 'border-[#334155] text-[#FACC15] bg-[#090D16]'
+                ? 'border-[#52627A] text-[#FACC15] bg-[#090D16]'
                 : 'border-[#F43F5E] text-[#F43F5E] bg-[#090D16]'
             }`}
             title={t(lang, 'battle.goldLabel')}
@@ -271,7 +286,7 @@ export default function CodePlayground({
             className={`px-2.5 py-1 border-2 font-mono text-[11px] font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
               sidePanel === 'theory'
                 ? 'bg-[#22D3EE] text-[#0B0F19] border-[#05080F]'
-                : 'bg-[#090D16] text-[#22D3EE] border-[#334155] hover:border-[#22D3EE]'
+                : 'bg-[#090D16] text-[#22D3EE] border-[#52627A] hover:border-[#22D3EE]'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
@@ -281,8 +296,15 @@ export default function CodePlayground({
           {sidePanel === 'hint' && !hideMenuBack && (
             <button
               type="button"
-              onClick={() => setShowSolution((s) => !s)}
-              className="px-2 py-1 border border-[#334155] bg-[#1E293B] hover:border-[#F43F5E] text-[#94A3B8] hover:text-[#F8FAFC] font-mono text-[10px] font-bold uppercase flex items-center gap-1 cursor-pointer ml-auto"
+              onClick={() => {
+                setShowSolution((prev) => {
+                  // Reading the answer is a hint, so it carries the same penalty.
+                  if (!prev) setUsedHintThisStage(true);
+                  return !prev;
+                });
+              }}
+              aria-expanded={showSolution}
+              className="px-2 py-1 border border-[#52627A] bg-[#1E293B] hover:border-[#F43F5E] text-[#94A3B8] hover:text-[#F8FAFC] font-mono text-[10px] font-bold uppercase flex items-center gap-1 cursor-pointer ml-auto"
             >
               <Eye className="w-3 h-3" />
               <span>{showSolution ? t(lang, 'battle.hideBtn') : t(lang, 'battle.solutionBtn')}</span>
@@ -296,7 +318,7 @@ export default function CodePlayground({
             <button
               type="button"
               onClick={() => setNoGoldNotice(false)}
-              className="px-1.5 border border-[#334155] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
+              className="px-1.5 border border-[#52627A] text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer"
             >
               ×
             </button>
@@ -322,7 +344,7 @@ export default function CodePlayground({
                   <button
                     type="button"
                     onClick={handleCopyPattern}
-                    className="px-1.5 py-0.5 bg-[#1E293B] border border-[#334155] hover:border-[#22D3EE] font-mono text-[10px] text-[#F8FAFC] flex items-center gap-1 cursor-pointer"
+                    className="px-1.5 py-0.5 bg-[#1E293B] border border-[#52627A] hover:border-[#22D3EE] font-mono text-[10px] text-[#F8FAFC] flex items-center gap-1 cursor-pointer"
                   >
                     {copiedPattern ? (
                       <>
@@ -338,19 +360,22 @@ export default function CodePlayground({
                   </button>
                 </div>
                 <pre
-                  className="font-mono text-[11px] leading-5 bg-[#05080F] border border-[#334155] p-2 overflow-x-auto text-[#F8FAFC]"
+                  className="font-mono text-[11px] leading-5 bg-[#05080F] border border-[#52627A] p-2 overflow-x-auto text-[#F8FAFC]"
                   dangerouslySetInnerHTML={{ __html: highlightedHintHtml }}
                 />
               </div>
             )}
             {showSolution && (
-              <div className="border-t border-[#334155] pt-2">
+              <div className="border-t border-[#52627A] pt-2">
                 <span className="font-pixel text-[8px] text-[#A3E635] block mb-1">
                   {t(lang, 'battle.refSolution')}
                 </span>
-                <pre className="font-mono text-[11px] bg-[#05080F] text-[#A3E635] p-2 border border-[#334155] overflow-x-auto">
+                <pre className="font-mono text-[11px] bg-[#05080F] text-[#A3E635] p-2 border border-[#52627A] overflow-x-auto">
                   {stage.solution}
                 </pre>
+                <p className="font-mono text-[10px] text-[#94A3B8] mt-1.5 leading-snug">
+                  {t(lang, 'battle.solutionNote')}
+                </p>
               </div>
             )}
           </div>
@@ -363,8 +388,8 @@ export default function CodePlayground({
         )}
       </section>
 
-      <section aria-label="Code Attack Editor" className="lg:col-span-7 arcade-panel bg-[#090D16] text-[#F8FAFC] overflow-hidden flex flex-col min-h-0">
-        <div className="bg-[#1E293B] px-3 py-1.5 border-b-[3px] border-[#334155] flex items-center justify-between gap-2 shrink-0">
+      <section aria-label={lang === 'en' ? 'Code attack editor' : 'Editor serangan kode'} className="lg:col-span-7 arcade-panel bg-[#090D16] text-[#F8FAFC] overflow-hidden flex flex-col min-h-0">
+        <div className="bg-[#1E293B] px-3 py-1.5 border-b-[3px] border-[#52627A] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 font-mono text-xs">
             <span className="px-1.5 py-0.5 bg-[#A3E635] text-[#0B0F19] text-[10px] font-bold uppercase border border-[#05080F]">
               {ext}
@@ -377,7 +402,7 @@ export default function CodePlayground({
           <button
             type="button"
             onClick={handleReset}
-            className="px-2 py-1 bg-[#090D16] hover:bg-[#141B2D] text-[#F8FAFC] border border-[#334155] hover:border-[#22D3EE] font-mono text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+            className="px-2 py-1 bg-[#090D16] hover:bg-[#141B2D] text-[#F8FAFC] border border-[#52627A] hover:border-[#22D3EE] font-mono text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>{t(lang, 'battle.resetBtn')}</span>
@@ -388,7 +413,7 @@ export default function CodePlayground({
           <div
             ref={gutterRef}
             aria-hidden="true"
-            className="py-2.5 px-2.5 font-mono text-xs leading-6 text-[#64748B] select-none text-right bg-[#05080F] border-r border-[#1E293B] overflow-hidden w-10 shrink-0"
+            className="py-2.5 px-2.5 font-mono text-base sm:text-xs leading-6 text-[#94A3B8] select-none text-right bg-[#05080F] border-r border-[#1E293B] overflow-hidden w-10 shrink-0"
           >
             {Array.from({ length: linesCount }, (_, i) => (
               <div key={i}>{i + 1}</div>
@@ -399,7 +424,7 @@ export default function CodePlayground({
             <pre
               ref={preRef}
               aria-hidden="true"
-              className="m-0 p-2.5 font-mono text-xs leading-6 whitespace-pre overflow-hidden pointer-events-none absolute inset-0 text-[#F8FAFC]"
+              className="m-0 p-2.5 font-mono text-base sm:text-xs leading-6 whitespace-pre overflow-hidden pointer-events-none absolute inset-0 text-[#F8FAFC]"
               dangerouslySetInnerHTML={{ __html: highlightedHtml }}
             />
             <textarea
@@ -412,14 +437,14 @@ export default function CodePlayground({
               spellCheck={false}
               autoCapitalize="off"
               autoComplete="off"
-              aria-label="Solution code editor"
-              className="w-full h-full min-h-[165px] p-2.5 bg-transparent text-transparent caret-[#A3E635] font-mono text-xs leading-6 outline-none resize-none relative z-10 selection:bg-[#22D3EE]/30"
-              placeholder="// Insert code solution here..."
+              aria-label={lang === 'en' ? 'Solution code editor' : 'Editor kode solusi'}
+              className="w-full h-full min-h-[165px] p-2.5 bg-transparent text-transparent caret-[#A3E635] font-mono text-base sm:text-xs leading-6 outline-none resize-none relative z-10 selection:bg-[#22D3EE]/30"
+              placeholder={lang === 'en' ? '// Write your solution here...' : '// Tulis solusimu di sini...'}
             />
           </div>
         </div>
 
-        <div className="bg-[#141B2D] px-3 py-2 border-t-[3px] border-[#334155] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="bg-[#141B2D] px-3 py-2 border-t-[3px] border-[#52627A] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <span className="font-mono text-[11px] text-[#94A3B8]">
             {t(lang, 'battle.sandboxReady')}
           </span>

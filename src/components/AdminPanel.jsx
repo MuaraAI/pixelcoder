@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle, RefreshCw, RotateCcw, ShieldAlert, Swords, Users, X } from 'lucide-react';
 import { getPvpRankInfo } from '../data/gameCatalog';
 import { t } from '../lib/i18n';
 import { fetchAdminDashboardData } from '../lib/supabase';
+import useDialogA11y from '../lib/useDialogA11y';
 
 export default function AdminPanel({
   isOpen,
@@ -18,6 +19,8 @@ export default function AdminPanel({
   const [confirmReset, setConfirmReset] = useState(false);
   const [liveData, setLiveData] = useState({ profiles: [], telemetry: [], matches: [] });
   const [isLoading, setIsLoading] = useState(false);
+  const dialogRef = useRef(null);
+  useDialogA11y({ isOpen, onClose, containerRef: dialogRef });
 
   const loadLive = useCallback(async () => {
     setIsLoading(true);
@@ -71,9 +74,12 @@ export default function AdminPanel({
       role="dialog"
       aria-modal="true"
       aria-label="Admin Console"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
     >
-      <div className="w-full max-w-4xl arcade-modal overflow-hidden text-[#F8FAFC] flex flex-col max-h-[90vh]">
-        <div className="bg-[#090D16] p-4 flex items-center justify-between border-b-[3px] border-[#334155]">
+      <div ref={dialogRef} className="w-full max-w-4xl arcade-modal overflow-hidden text-[#F8FAFC] flex flex-col max-h-[90vh]">
+        <div className="bg-[#090D16] p-4 flex items-center justify-between border-b-[3px] border-[#52627A]">
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="w-6 h-6 text-[#F43F5E]" />
             <div>
@@ -96,7 +102,7 @@ export default function AdminPanel({
             <button
               type="button"
               onClick={onClose}
-              className="arcade-btn arcade-btn-dark w-8 h-8 p-0"
+              className="arcade-btn arcade-btn-dark w-11 h-11 p-0"
               aria-label="Close Admin Console"
             >
               <X className="w-4 h-4" />
@@ -112,7 +118,7 @@ export default function AdminPanel({
         )}
 
         {/* Tabs */}
-        <div className="px-4 py-2.5 bg-[#1E293B] border-b-[3px] border-[#334155] flex flex-wrap gap-2">
+        <div className="px-4 py-2.5 bg-[#1E293B] border-b-[3px] border-[#52627A] flex flex-wrap gap-2">
           {isAdmin && (
             <>
               <button
@@ -121,7 +127,7 @@ export default function AdminPanel({
                 className={`px-3 py-1.5 border-2 font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'players'
                     ? 'bg-[#22D3EE] text-[#0B0F19] border-[#05080F]'
-                    : 'bg-[#090D16] text-[#94A3B8] border-[#334155]'
+                    : 'bg-[#090D16] text-[#94A3B8] border-[#52627A]'
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
@@ -134,7 +140,7 @@ export default function AdminPanel({
                 className={`px-3 py-1.5 border-2 font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'matches'
                     ? 'bg-[#FACC15] text-[#0B0F19] border-[#05080F]'
-                    : 'bg-[#090D16] text-[#94A3B8] border-[#334155]'
+                    : 'bg-[#090D16] text-[#94A3B8] border-[#52627A]'
                 }`}
               >
                 <Swords className="w-3.5 h-3.5" />
@@ -147,7 +153,7 @@ export default function AdminPanel({
                 className={`px-3 py-1.5 border-2 font-mono text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer ${
                   activeTab === 'logs'
                     ? 'bg-[#F43F5E] text-white border-[#05080F]'
-                    : 'bg-[#090D16] text-[#94A3B8] border-[#334155]'
+                    : 'bg-[#090D16] text-[#94A3B8] border-[#52627A]'
                 }`}
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
@@ -162,7 +168,7 @@ export default function AdminPanel({
             className={`px-3 py-1.5 border-2 font-mono text-xs font-bold uppercase cursor-pointer ${
               activeTab === 'session'
                 ? 'bg-[#A3E635] text-[#0B0F19] border-[#05080F]'
-                : 'bg-[#090D16] text-[#94A3B8] border-[#334155]'
+                : 'bg-[#090D16] text-[#94A3B8] border-[#52627A]'
             }`}
           >
             {t(lang, 'admin.tabSession')}
@@ -173,11 +179,11 @@ export default function AdminPanel({
           {activeTab === 'players' && isAdmin && (
             <table className="w-full text-left font-mono text-xs border-collapse">
               <thead>
-                <tr className="border-b-2 border-[#334155] text-[#94A3B8] text-[10px] uppercase">
+                <tr className="border-b-2 border-[#52627A] text-[#94A3B8] text-[10px] uppercase">
                   <th className="py-2 px-2">Username</th>
                   <th className="py-2 px-2">Role</th>
                   <th className="py-2 px-2 text-right">Campaign XP</th>
-                  <th className="py-2 px-2">By1 Rank</th>
+                  <th className="py-2 px-2">1v1 Rank</th>
                   <th className="py-2 px-2 text-right">W / L</th>
                 </tr>
               </thead>
@@ -185,7 +191,7 @@ export default function AdminPanel({
                 {liveData.profiles.map((p) => {
                   const rank = getPvpRankInfo(p.pvp_score ?? 1000);
                   return (
-                    <tr key={p.id} className="border-b border-[#334155] hover:bg-[#1E293B]">
+                    <tr key={p.id} className="border-b border-[#52627A] hover:bg-[#1E293B]">
                       <td className="py-2 px-2 font-bold text-[#F8FAFC]">{p.username}</td>
                       <td className="py-2 px-2 uppercase text-[#22D3EE]">{p.role}</td>
                       <td className="py-2 px-2 text-right text-[#FACC15]">
@@ -211,7 +217,7 @@ export default function AdminPanel({
                 <p className="font-mono text-xs text-[#94A3B8] p-4 text-center">{t(lang, 'ranks.emptyBy1')}</p>
               ) : (
                 liveData.matches.map((m) => (
-                  <div key={m.id} className="p-3 bg-[#141B2D] border-2 border-[#334155] flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                  <div key={m.id} className="p-3 bg-[#141B2D] border-2 border-[#52627A] flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
                     <div>
                       <span className="font-pixel text-[9px] text-[#FACC15] mr-2">{m.room_code}</span>
                       <span className="text-[#F8FAFC] font-bold">
@@ -241,7 +247,7 @@ export default function AdminPanel({
 
           {activeTab === 'logs' && isAdmin && (
             logsCombined.length === 0 ? (
-              <div className="p-6 text-center font-mono text-xs text-[#94A3B8] border-2 border-[#334155]">
+              <div className="p-6 text-center font-mono text-xs text-[#94A3B8] border-2 border-[#52627A]">
                 {t(lang, 'admin.noLogs')}
               </div>
             ) : (
@@ -254,12 +260,12 @@ export default function AdminPanel({
                         ? 'bg-[#2D141C] border-[#F43F5E]'
                         : log.severity === 'HIGH'
                           ? 'bg-[#2A2514] border-[#FACC15]'
-                          : 'bg-[#141B2D] border-[#334155]'
+                          : 'bg-[#141B2D] border-[#52627A]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#F8FAFC]">{log.user}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 bg-[#090D16] border border-[#334155] text-[#FACC15]">
+                      <span className="text-[10px] px-1.5 py-0.5 bg-[#090D16] border border-[#52627A] text-[#FACC15]">
                         {log.type}
                       </span>
                     </div>
@@ -273,7 +279,7 @@ export default function AdminPanel({
           {activeTab === 'session' && (
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-3 font-mono text-center">
-                <div className="p-3 bg-[#1E293B] border-2 border-[#334155]">
+                <div className="p-3 bg-[#1E293B] border-2 border-[#52627A]">
                   <div className="text-2xl font-bold text-[#22D3EE]">45</div>
                   <div className="text-[11px] uppercase font-bold mt-1 text-[#94A3B8]">Total Stages</div>
                 </div>

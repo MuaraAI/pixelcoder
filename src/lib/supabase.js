@@ -28,6 +28,19 @@ const STORAGE_KEY_V2 = 'pixelcoder_state_v2';
 const LEGACY_STORAGE_KEY_V1 = 'pixelcoder_progress_v1';
 const TELEMETRY_KEY = 'pixelcoder_combat_telemetry_v3';
 const AUTH_SESSION_KEY = 'pixelcoder_auth_session_v5';
+// Guest runs on its own storage keys so a trial session can never overwrite a real account.
+const GUEST_SESSION_KEY = 'pixelcoder_guest_session_v1';
+const GUEST_STORAGE_KEY = 'pixelcoder_guest_state_v1';
+export const GUEST_STAGE_LIMIT = 2;
+export const GUEST_SESSION = Object.freeze({
+  id: null,
+  username: 'GUEST',
+  email: '',
+  role: 'guest',
+  isGuest: true,
+  total_xp: 0,
+  pvp_score: 1000,
+});
 const INTEGRITY_SALT = 'pc-arcade-v3-integrity-guard';
 
 export const DARK_FANTASY_RANKS = Object.freeze([
@@ -378,9 +391,15 @@ export function validateAndSanitizeGameState(rawState, authoritativeXp = 0) {
   return sanitized;
 }
 
-export function loadGameState() {
+export function loadGameState(isGuest = false) {
   try {
     if (typeof localStorage === 'undefined') return { ...DEFAULT_GAME_STATE };
+    if (isGuest) {
+      const rawGuest = localStorage.getItem(GUEST_STORAGE_KEY);
+      return rawGuest
+        ? validateAndSanitizeGameState(JSON.parse(rawGuest), 0)
+        : { ...DEFAULT_GAME_STATE, username: GUEST_SESSION.username, role: 'guest' };
+    }
     const rawV2 = localStorage.getItem(STORAGE_KEY_V2);
     if (rawV2) {
       const parsed = JSON.parse(rawV2);
@@ -410,14 +429,14 @@ export function loadGameState() {
   return { ...DEFAULT_GAME_STATE };
 }
 
-export function saveGameState(data) {
+export function saveGameState(data, isGuest = false) {
   try {
     if (typeof localStorage === 'undefined') return;
     const payload = {
       ...data,
       stateSignature: computeStateSignature(data),
     };
-    localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(payload));
+    localStorage.setItem(isGuest ? GUEST_STORAGE_KEY : STORAGE_KEY_V2, JSON.stringify(payload));
   } catch (err) {
     console.warn('Storage save error:', err);
   }
@@ -427,6 +446,8 @@ export function resetGameState() {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(STORAGE_KEY_V2);
+      localStorage.removeItem(GUEST_STORAGE_KEY);
+      localStorage.removeItem(GUEST_SESSION_KEY);
       localStorage.removeItem(TELEMETRY_KEY);
       localStorage.removeItem(AUTH_SESSION_KEY);
     }
@@ -476,13 +497,34 @@ export async function registerPlayerAccount({
 
 export async function loginPlayerAccount({ identifier, email, username, password }) {
   const idVal = identifier || email || username || '';
-  const { data, error } = await supabase.rpc('pixelcoder_login_account', {
+  const args = {
     p_identifier: String(idVal).trim(),
     p_password: String(password || ''),
-  });
+  };
+
+  // New RPC: reports failures as data so the server can persist the attempt counter.
+  let { data, error } = await supabase.rpc('pixelcoder_login_account_secure', args);
+
+  // Older/local databases only have the legacy RPC; fall back instead of blocking login.
+  if (error && /could not find the function|does not exist|schema cache/i.test(error.message || '')) {
+    const legacy = await supabase.rpc('pixelcoder_login_account', args);
+    data = legacy.data;
+    error = legacy.error;
+    if (!error && data && !data.ok && !data.id) {
+      throw new Error('Username/email atau password salah.');
+    }
+  }
 
   if (error) {
     throw new Error(error.message || 'Login gagal.');
+  }
+
+  if (!data || data.ok === false) {
+    if (data?.error === 'too_many_attempts') {
+      const minutes = Math.max(1, Math.ceil((Number(data.retry_after_seconds) || 60) / 60));
+      throw new Error(`Terlalu banyak percobaan. Coba lagi dalam ${minutes} menit.`);
+    }
+    throw new Error('Username/email atau password salah.');
   }
 
   if (typeof localStorage !== 'undefined' && data) {
@@ -515,6 +557,32 @@ export function logoutPlayerAccount() {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(AUTH_SESSION_KEY);
     }
+  } catch {
+    // ignore
+  }
+}
+
+// Guest mode keeps its flag in storage so a reload does not drop the player back to the homepage.
+export function getSavedGuestSession() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage.getItem(GUEST_SESSION_KEY) === '1' ? { ...GUEST_SESSION } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveGuestSession() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(GUEST_SESSION_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
+
+export function clearGuestSession() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(GUEST_SESSION_KEY);
   } catch {
     // ignore
   }
@@ -559,6 +627,12 @@ async function fetchLiveLeaderboardsRemote({ mode, trackFilter, search, limit })
     )
     .order(orderCol, { ascending: false })
     .limit(limit);
+
+  // Filter on the server. Filtering the top N in the browser made a track tab
+  // look empty whenever the first N global players happened to play elsewhere.
+  if (mode === 'level' && trackFilter && trackFilter !== 'ALL') {
+    query = query.eq('primary_track', trackFilter);
+  }
 
   if (search && search.trim()) {
     query = query.ilike('username', `%${search.trim()}%`);
@@ -628,86 +702,70 @@ export async function createOrJoinPvpMatch({
   maxHp = 140,
   pvpScore = 1000,
   trackId = 'python',
-  stageNumber = 1,
+  stageNumber: _stageNumber = 1,
   roomCode = '',
 }) {
   const cleanUser = String(username || 'PixelKnight').trim();
+  const joinArgs = {
+    p_username: cleanUser,
+    p_hero: heroId,
+    p_weapon: weaponId,
+    p_armor: armorId,
+    p_atk: atk,
+    p_def: def,
+    p_hp: maxHp,
+    p_pvp_score: pvpScore,
+  };
 
-  let findQuery = supabase
-    .from('pixelcoder_pvp_matches')
-    .select('*')
-    .eq('status', 'waiting')
-    .neq('player1_username', cleanUser)
-    .order('created_at', { ascending: false })
-    .limit(1);
+  const joinRoom = async (code) => {
+    const { data, error } = await supabase.rpc('pixelcoder_join_match', {
+      p_room_code: code,
+      ...joinArgs,
+    });
+    if (error) return { error };
+    return { match: data };
+  };
 
+  // 1) Explicit room code: one atomic attempt, no silent fallback to another room.
   if (roomCode && roomCode.trim()) {
-    findQuery = supabase
+    const res = await joinRoom(roomCode.trim().toUpperCase());
+    if (res.match) return { match: res.match, role: 'player2' };
+    throw new Error(res.error?.message || 'Room tidak ditemukan atau sudah dimulai.');
+  }
+
+  // 2) Quick match: look for a waiting room, then join atomically.
+  //    The RPC locks the row FOR UPDATE, so a lost race raises instead of corrupting the match.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { data: waitingRooms } = await supabase
       .from('pixelcoder_pvp_matches')
-      .select('*')
-      .eq('room_code', roomCode.trim().toUpperCase())
+      .select('id, room_code')
+      .eq('status', 'waiting')
+      .neq('player1_username', cleanUser)
+      .order('created_at', { ascending: false })
       .limit(1);
+
+    const target = waitingRooms?.[0];
+    if (!target) break;
+
+    const res = await joinRoom(target.room_code);
+    if (res.match) return { match: res.match, role: 'player2' };
   }
 
-  const { data: waitingRooms } = await findQuery;
-  if (waitingRooms && waitingRooms.length > 0) {
-    const target = waitingRooms[0];
-    if (
-      target.status === 'waiting' &&
-      target.player1_username.toLowerCase() !== cleanUser.toLowerCase()
-    ) {
-      const { data: joined, error: joinErr } = await supabase
-        .from('pixelcoder_pvp_matches')
-        .update({
-          status: 'active',
-          player2_username: cleanUser,
-          player2_hero: heroId,
-          player2_weapon: weaponId,
-          player2_armor: armorId,
-          player2_atk: atk,
-          player2_def: def,
-          player2_hp: maxHp,
-          player2_max_hp: maxHp,
-          player2_pvp_score: pvpScore,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', target.id)
-        .select('*')
-        .single();
+  // 3) Nothing joinable: create a room. The room code comes from the server.
+  const { data: created, error: createErr } = await supabase.rpc('pixelcoder_create_match', {
+    p_username: cleanUser,
+    p_hero: heroId,
+    p_weapon: weaponId,
+    p_armor: armorId,
+    p_atk: atk,
+    p_def: def,
+    p_hp: maxHp,
+    p_pvp_score: pvpScore,
+    p_track_id: trackId,
+  });
 
-      if (!joinErr && joined) return { match: joined, role: 'player2' };
-    }
-    return { match: target, role: 'player1' };
-  }
-
-  const generatedCode =
-    (roomCode && roomCode.trim().toUpperCase()) ||
-    `BY1-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-
-  const { data: created, error: createErr } = await supabase
-    .from('pixelcoder_pvp_matches')
-    .insert([
-      {
-        room_code: generatedCode,
-        status: 'waiting',
-        track_id: trackId,
-        stage_number: stageNumber,
-        player1_username: cleanUser,
-        player1_hero: heroId,
-        player1_weapon: weaponId,
-        player1_armor: armorId,
-        player1_atk: atk,
-        player1_def: def,
-        player1_hp: maxHp,
-        player1_max_hp: maxHp,
-        player1_pvp_score: pvpScore,
-      },
-    ])
-    .select('*')
-    .single();
-
-  if (createErr) {
-    throw new Error(createErr.message || 'Gagal membuat room By1.');
+  if (createErr || !created) {
+    throw new Error(createErr?.message || 'Gagal membuat room 1v1.');
   }
 
   return { match: created, role: 'player1' };
@@ -729,7 +787,7 @@ export async function submitPvpCodingStrike({
   });
 
   if (error) {
-    throw new Error(error.message || 'Gagal mengirim serangan By1.');
+    throw new Error(error.message || 'Gagal mengirim serangan 1v1.');
   }
   return data;
 }
@@ -763,7 +821,7 @@ export async function recordCombatTelemetry(event) {
   const entry = {
     id: `TEL-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     timestamp: new Date().toISOString(),
-    username: String(event?.username || 'PixelKnight').slice(0, 32),
+    username: String(event?.username || '').slice(0, 32),
     trackId: WHITELISTED_IDS.tracks.includes(event?.trackId) ? event.trackId : 'python',
     stageNumber: Math.max(1, Math.min(15, Number(event?.stageNumber) || 1)),
     heroId: WHITELISTED_IDS.heroes.includes(event?.heroId) ? event.heroId : 'hero_coder',
@@ -793,7 +851,9 @@ export async function recordCombatTelemetry(event) {
     // Ignore local telemetry write failures
   }
 
-  if (isSupabaseConfigured) {
+  // WHY: guest sessions and anonymous runs stay local; the public demo writes nothing.
+  const isAnonymous = !entry.username || entry.username === 'GUEST';
+  if (isSupabaseConfigured && !isAnonymous) {
     try {
       await supabase.from('pixelcoder_telemetry').insert([
         {
@@ -834,8 +894,9 @@ export async function syncVerifiedStageClear({
   executionMs,
   baseStageXp,
   isFirstClear,
-  totalXp,
-  clearedStages,
+  totalXp: _totalXp,
+  clearedStages: _clearedStages,
+  retryProfileOnly: _retryProfileOnly = false,
 }) {
   // Rematch of a cleared stage pays nothing and writes nothing to the profile.
   if (!isFirstClear) {
@@ -845,46 +906,66 @@ export async function syncVerifiedStageClear({
   const authoritativeXp = Math.max(10, Number(baseStageXp) || 100) + (isCrit ? 20 : 0);
 
   if (isSupabaseConfigured && username) {
+    let syncFailure = null;
     try {
-      await supabase.from('pixelcoder_stage_clears').insert([
+      // WHY: the server owns the write. It inserts the clear once (unique index),
+      // awards the XP delta atomically and recomputes level_score, so two tabs or a
+      // replay cannot overwrite each other's progress any more.
+      const { data: claim, error: claimErr } = await supabase.rpc(
+        'pixelcoder_claim_stage_clear',
         {
-          username: String(username).slice(0, 32),
-          track_id: trackId,
-          stage_number: stageNumber,
-          hero_id: heroId || 'hero_coder',
-          weapon_id: weaponId || 'weapon_wood_sword',
-          monster_id: monsterId || 'slime_bug',
-          used_hint: Boolean(usedHint),
-          is_crit: Boolean(isCrit),
-          xp_awarded: authoritativeXp,
-          execution_ms: Math.max(1, Number(executionMs) || 1),
-        },
-      ]);
+          p_username: String(username).trim().slice(0, 32),
+          p_track_id: trackId,
+          p_stage_number: Number(stageNumber) || 1,
+          p_hero_id: heroId || 'hero_coder',
+          p_weapon_id: weaponId || 'weapon_wood_sword',
+          p_monster_id: monsterId || 'slime_bug',
+          p_used_hint: Boolean(usedHint),
+          p_is_crit: Boolean(isCrit),
+          p_xp: authoritativeXp,
+          p_execution_ms: Math.max(1, Number(executionMs) || 1),
+        }
+      );
 
-      if (typeof totalXp === 'number') {
-        const stagesCount =
-          sanitizeStageList(clearedStages?.python).length +
-          sanitizeStageList(clearedStages?.cpp).length +
-          sanitizeStageList(clearedStages?.javascript).length;
-
-        await supabase
+      if (claimErr) {
+        syncFailure = `stage_claim: ${claimErr.message || claimErr.code || 'failed'}`;
+      } else {
+        // Cosmetics only; never scores. Best effort, a failure here must not mark XP unsynced.
+        const cosmeticRes = await supabase
           .from('pixelcoder_profiles')
           .update({
-            total_xp: totalXp,
-            level_score: Math.max(1, Math.floor(totalXp / 180) + 1),
-            stages_count: stagesCount,
             selected_hero: heroId || 'hero_coder',
             equipped_weapon: weaponId || 'weapon_wood_sword',
             equipped_armor: armorId || 'armor_leather_tunic',
-            cleared_stages: clearedStages || {},
             updated_at: new Date().toISOString(),
           })
-          .eq('username', String(username).trim());
+          .eq('username', String(username).trim())
+          .select('id');
+
+        if (cosmeticRes?.error) {
+          console.warn('Cosmetic profile update skipped:', cosmeticRes.error.message);
+        }
+
+        return {
+          synced: true,
+          created: Boolean(claim?.created),
+          xpAwarded: Number(claim?.xp_awarded) || 0,
+          totalXp: Number(claim?.total_xp),
+          stagesCount: Number(claim?.stages_count),
+          levelScore: Number(claim?.level_score),
+          mode: claim?.created ? 'server_claim' : 'already_claimed',
+        };
       }
-      return { synced: true, xpAwarded: authoritativeXp };
     } catch (err) {
-      console.warn('Supabase stage clear sync fallback:', err?.message);
+      syncFailure = err?.message || 'network error';
     }
+    console.warn('Supabase stage clear sync failed:', syncFailure);
+    return {
+      synced: false,
+      xpAwarded: authoritativeXp,
+      mode: 'sync_failed',
+      reason: syncFailure,
+    };
   }
 
   return {

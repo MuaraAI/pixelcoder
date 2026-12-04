@@ -6,3 +6,8 @@ dist
 docs
 scripts/*.tmp
 *.log
+.vercel
+promo
+*.rar
+.dev-*.log
+.prev-*.log

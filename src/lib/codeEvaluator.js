@@ -246,7 +246,7 @@ function runInIsolatedWorker(guardedCode, timeoutMs = 1500) {
       resolve({
         ok: false,
         stdout: '',
-        error: 'Execution timed out (1.5s) — infinite loop terminated in isolated Web Worker.',
+        error: 'Execution timed out (1.5s). Infinite loop terminated in isolated Web Worker.',
       });
     }, timeoutMs);
 

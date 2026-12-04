@@ -915,7 +915,7 @@ export function stepAndRenderArena(ctx, width, height, anim, state, tick) {
 }
 
 /**
- * 1v1 By1 PvP Duel Arena Renderer (P1 Left vs P2 Right, supporting strikes in both directions).
+ * 1v1 PvP Duel Arena Renderer (P1 Left vs P2 Right, supporting strikes in both directions).
  */
 export function stepAndRenderPvpArena(ctx, width, height, anim, pvpState, tick) {
   ctx.imageSmoothingEnabled = false;
@@ -1046,7 +1046,7 @@ export function stepAndRenderPvpArena(ctx, width, height, anim, pvpState, tick) 
   ctx.strokeRect(334, 10, 52, 24);
   ctx.fillStyle = '#FACC15';
   ctx.font = 'bold 10px "Press Start 2P", monospace';
-  ctx.fillText('BY1', 343, 27);
+  ctx.fillText('1v1', 343, 27);
 
   ctx.restore();
 }

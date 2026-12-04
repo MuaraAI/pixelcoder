@@ -432,7 +432,7 @@ export function buildNpcDialogues(localizedStage, monster, lang = 'id') {
           ]
         : [
             {
-              text: `Butuh senjata tajam atau zirah sisik naga? Ingat aturan kesatria: tiap kelas hanya memakai senjatanya sendiri — Swordsman khusus Pedang, Reaper khusus Sabit, Ranger khusus Busur, dan Mage khusus Tongkat!`,
+              text: `Butuh senjata tajam atau zirah sisik naga? Ingat aturan kesatria: tiap kelas hanya memakai senjatanya sendiri. Swordsman khusus Pedang, Reaper khusus Sabit, Ranger khusus Busur, dan Mage khusus Tongkat!`,
               codeSnippet: '',
             },
             {

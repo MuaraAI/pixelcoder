@@ -131,7 +131,7 @@ export const PVP_RANKS = [
     maxScore: 99999,
     color: '#F43F5E',
     sprite: '/assets/custom/ranks/rank_abyssal_sovereign.png',
-    lore_id: 'Penguasa tertinggi jurang naga di puncak menara By1.',
+    lore_id: 'Penguasa tertinggi jurang naga di puncak menara duel.',
     lore_en: 'Apex sovereign crowned atop the obsidian dragon throne.',
   },
 ];
@@ -876,7 +876,7 @@ export const ARMORS = [
     hpBonus: 240,
     unlockXp: 2200,
     auraColor: '#F43F5E',
-    description: 'Forged from elder crimson dragon scales & horned helm — radiates burning aura!',
+    description: 'Forged from elder crimson dragon scales & horned helm. Radiates burning aura!',
     description_id: 'Ditempa dari sisik naga purba bertanduk emas dengan pendar aura api abadi!',
     sprite: '/assets/custom/armors/armor_dragonscale.png',
   },
