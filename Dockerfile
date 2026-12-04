@@ -1,4 +1,4 @@
-﻿# Stage 1: Build environment
+# Stage 1: Build environment
 FROM node:22-alpine AS builder
 
 WORKDIR /app

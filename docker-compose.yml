@@ -1,4 +1,4 @@
-﻿services:
+services:
   pixelcoder:
     build:
       context: .

@@ -1,4 +1,4 @@
-﻿name: PixelCoder CI/CD Pipeline
+name: PixelCoder CI/CD Pipeline
 
 on:
   push:
